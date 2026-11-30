@@ -1,20 +1,20 @@
 {
-  "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "termiz",
-  "outputfilename": "termiz",
-  "frontend:install": "pnpm install",
-  "frontend:build": "pnpm run build",
-  "frontend:dev:watcher": "pnpm run dev",
-  "frontend:dev:serverUrl": "auto",
-  "author": {
-    "name": "Nilambar Sharma",
-    "email": "nilambar@outlook.com"
-  },
-  "info": {
-    "companyName": "Nilambar Sharma",
-    "productName": "Termiz",
-    "productVersion": "0.1.0",
-    "copyright": "Copyright © 2026 Nilambar Sharma. https://nilambar.net/",
-    "comments": "Termiz — https://nilambar.net/"
-  }
+    "$schema": "https://wails.io/schemas/config.v2.json",
+    "name": "termiz",
+    "outputfilename": "termiz",
+    "frontend:install": "pnpm install",
+    "frontend:build": "pnpm run build",
+    "frontend:dev:watcher": "pnpm run dev",
+    "frontend:dev:serverUrl": "auto",
+    "author": {
+        "name": "Nilambar Sharma",
+        "email": "nilambar@outlook.com"
+    },
+    "info": {
+        "companyName": "Nilambar Sharma",
+        "productName": "Termiz",
+        "productVersion": "0.1.0",
+        "copyright": "Copyright © 2026 Nilambar Sharma. https://nilambar.net/",
+        "comments": "Termiz — https://nilambar.net/"
+    }
 }

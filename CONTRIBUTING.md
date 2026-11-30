@@ -68,7 +68,9 @@ Both plist templates in `build/darwin/` also declare `15.0` for the plain
 ## Code layout
 
 `main.go` boots Wails and embeds `frontend/dist`; `app.go` holds the methods
-bound to the frontend. The terminal UI is a Vite + xterm.js app in `frontend/`.
+bound to the frontend. The terminal UI is a Svelte 5 + Vite + xterm.js app in
+`frontend/`; `src/App.svelte` is the root and the terminal lives in
+`src/lib/Terminal.svelte`.
 Build metadata lives in `wails.json` (`outputfilename`, `info.productName`,
 `info.productVersion`), and the macOS bundle templates live in
 `build/darwin/`.
