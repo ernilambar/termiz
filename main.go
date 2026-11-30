@@ -19,7 +19,7 @@ var wailsConfig []byte
 func main() {
 	// Product name and version come from wails.json, the single source of truth.
 	config := app.LoadConfig(wailsConfig)
-	application := app.NewApp(config)
+	application := app.NewApp()
 
 	// Create application with options
 	err := wails.Run(&options.App{
@@ -31,6 +31,7 @@ func main() {
 		},
 		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
 		OnStartup:        application.Startup,
+		OnShutdown:       application.Shutdown,
 		Bind: []interface{}{
 			application,
 		},

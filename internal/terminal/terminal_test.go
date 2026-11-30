@@ -1,0 +1,135 @@
+package terminal
+
+import (
+	"bytes"
+	"os/exec"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestSessionStreamsOutputAndReportsExit(t *testing.T) {
+	cmd := exec.Command("/bin/sh", "-c", "printf 'hello'")
+	var output bytes.Buffer
+	exited := make(chan struct{})
+
+	session, err := start(cmd, 80, 24, func(chunk []byte) {
+		output.Write(chunk)
+	}, func() {
+		close(exited)
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := session.Close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
+	})
+
+	select {
+	case <-exited:
+	case <-time.After(5 * time.Second):
+		t.Fatal("shell did not report exit")
+	}
+
+	if got := output.String(); got != "hello" {
+		t.Fatalf("output = %q, want %q", got, "hello")
+	}
+}
+
+func TestSessionWriteAndResize(t *testing.T) {
+	cmd := exec.Command("/bin/sh", "-c", "read line; printf 'got:%s' \"$line\"")
+	var output bytes.Buffer
+	exited := make(chan struct{})
+
+	session, err := start(cmd, 80, 24, func(chunk []byte) {
+		output.Write(chunk)
+	}, func() {
+		close(exited)
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := session.Close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
+	})
+
+	if err := session.Resize(120, 40); err != nil {
+		t.Fatalf("resize: %v", err)
+	}
+	if err := session.Write([]byte("ping\n")); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	select {
+	case <-exited:
+	case <-time.After(5 * time.Second):
+		t.Fatal("shell did not exit after input")
+	}
+
+	if got := output.String(); !strings.Contains(got, "got:ping") {
+		t.Fatalf("output = %q, want it to contain %q", got, "got:ping")
+	}
+}
+
+func TestCloseStopsRunningShell(t *testing.T) {
+	cmd := exec.Command("/bin/sh", "-c", "sleep 30")
+
+	session, err := start(cmd, 80, 24, nil, nil)
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+
+	closed := make(chan error, 1)
+	go func() {
+		closed <- session.Close()
+	}()
+
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatalf("close: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("close did not stop the shell")
+	}
+}
+
+func TestCloseKillsShellThatIgnoresHangup(t *testing.T) {
+	cmd := exec.Command("/bin/sh", "-c", `trap "" HUP; printf ready; sleep 30`)
+	ready := make(chan struct{})
+	var once sync.Once
+
+	session, err := start(cmd, 80, 24, func(chunk []byte) {
+		if bytes.Contains(chunk, []byte("ready")) {
+			once.Do(func() { close(ready) })
+		}
+	}, nil)
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+
+	select {
+	case <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("shell did not become ready")
+	}
+
+	closed := make(chan error, 1)
+	go func() {
+		closed <- session.Close()
+	}()
+
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatalf("close: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("close did not kill a shell that ignores SIGHUP")
+	}
+}
