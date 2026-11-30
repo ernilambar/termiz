@@ -1,1 +1,72 @@
 # Termiz
+
+A macOS terminal emulator built with Go and xterm.js.
+
+## Install
+
+Requires macOS 15 (Sequoia) or later on Apple silicon.
+
+### Prebuilt app
+
+Download `termiz-macos-arm64.zip` and `SHA256SUMS` from the
+[latest release](https://github.com/ernilambar/termiz/releases/latest):
+
+```bash
+shasum -a 256 -c SHA256SUMS
+unzip termiz-macos-arm64.zip
+mv termiz.app /Applications/
+```
+
+The build is ad-hoc signed, so macOS blocks the first launch: right-click the
+app and choose **Open**. Full details, including Gatekeeper and uninstall
+notes, are in [docs/install.md](docs/install.md).
+
+### From source
+
+Requires Go 1.27.4+, Node.js 20.19+ or 22.12+, pnpm 12, the Wails CLI v2, and
+Xcode Command Line Tools.
+
+```bash
+git clone git@github.com:ernilambar/termiz.git
+cd termiz
+go mod download
+(cd frontend && pnpm install)
+wails dev
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and packaging details.
+
+## Usage
+
+Open Termiz from Applications; it starts a login shell in a terminal window.
+The bundle also answers informational flags from a terminal:
+
+```bash
+/Applications/termiz.app/Contents/MacOS/termiz --help
+/Applications/termiz.app/Contents/MacOS/termiz --version
+```
+
+| Argument | Description |
+| --- | --- |
+| `-h`, `--help`, `help` | Show usage |
+| `-V`, `--version`, `version` | Print the version |
+| _(none)_ | Open the terminal window |
+
+## Development
+
+```bash
+wails dev                          # dev server with live frontend reload
+go test ./...                      # run tests
+go vet ./...                       # static analysis
+gofmt -l .                         # check formatting
+(cd frontend && pnpm run check)    # Svelte typecheck
+./scripts/bundle.sh                # quality gate + macOS bundle
+```
+
+`./scripts/dev.sh` builds, installs to `/Applications`, and relaunches the
+bundle. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full command list and
+release process.
+
+## License
+
+[MIT](LICENSE) © [Nilambar Sharma](https://www.nilambar.net)

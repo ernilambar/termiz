@@ -2,12 +2,14 @@ package main
 
 import (
 	"embed"
+	"os"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 
 	"termiz/internal/app"
+	"termiz/internal/cli"
 )
 
 //go:embed all:frontend/dist
@@ -19,6 +21,9 @@ var wailsConfig []byte
 func main() {
 	// Product name and version come from wails.json, the single source of truth.
 	config := app.LoadConfig(wailsConfig)
+	if cli.Run(os.Args[1:], config.Name, config.Version, os.Stdout) {
+		return
+	}
 	application := app.NewApp()
 
 	// Create application with options
