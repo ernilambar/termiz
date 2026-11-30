@@ -1,0 +1,123 @@
+# Contributing
+
+Bug reports, fixes, documentation, and feature work from anyone are welcome.
+The project is maintained by
+[Nilambar Sharma](https://nilambar.net/) ([@ernilambar](https://github.com/ernilambar)).
+
+## Install
+
+### Requirements
+
+- Go 1.26.0 or later (see `go.mod`)
+- Node.js 20.19+ or 22.12+ (Vite's engine range; `frontend/` currently pins
+  Vite 8) and pnpm 12 — `corepack enable` provisions the version pinned in
+  `frontend/package.json`
+- The Wails CLI v2 (see `go.mod` for the matching library version):
+  `go install github.com/wailsapp/wails/v2/cmd/wails@latest`
+- macOS 15 (Sequoia) or later on Apple silicon, plus Xcode Command Line
+  Tools — `xcode-select --install`. Wails uses cgo on macOS. Termiz targets
+  darwin/arm64 only; Intel Macs, older macOS versions, and universal binaries
+  are not supported.
+
+### Set up
+
+```sh
+git clone git@github.com:ernilambar/termiz.git
+cd termiz
+go mod download
+(cd frontend && pnpm install)
+```
+
+## Develop
+
+```sh
+wails dev
+```
+
+This starts the Vite dev server and opens the app with live frontend reload.
+`wails dev` is the inner loop; the scripts below are for testing the packaged
+bundle.
+
+To build, install, and relaunch the app bundle — Dock icon, app menu, and
+LaunchServices registration come from the bundle, not from a bare binary:
+
+```sh
+./scripts/dev.sh             # debug build
+./scripts/dev.sh --release   # release build, same flags as bundle.sh
+```
+
+This replaces `/Applications/<Name>.app` and kills the running copy, so any
+running session is lost.
+
+`./scripts/bundle.sh` runs the quality gate and builds the publishable
+artifacts without installing anything:
+
+```sh
+./scripts/bundle.sh          # dist/termiz.app, dist/termiz-macos-arm64.zip, dist/SHA256SUMS
+```
+
+`scripts/min-macos.sh` is the shared floor check. Wails appends
+`-mmacosx-version-min=10.13` to cgo flags unless one is already present, and
+neither script relies on the plist alone: they export
+`-mmacosx-version-min=15.0` for every cgo object, then the helper fixes
+`LSMinimumSystemVersion`, rejects a non-arm64 or pre-15 binary, and re-signs
+the bundle because editing `Info.plist` invalidates Wails' ad-hoc signature.
+Both plist templates in `build/darwin/` also declare `15.0` for the plain
+`wails build` path.
+
+## Code layout
+
+`main.go` boots Wails and embeds `frontend/dist`; `app.go` holds the methods
+bound to the frontend. The terminal UI is a Vite + xterm.js app in `frontend/`.
+Build metadata lives in `wails.json` (`outputfilename`, `info.productName`,
+`info.productVersion`), and the macOS bundle templates live in
+`build/darwin/`.
+
+## Check locally before opening a pull request
+
+Run these from the repository root and make sure they all pass:
+
+```sh
+gofmt -l .
+go vet ./...
+go test ./...
+bash -n scripts/*.sh
+```
+
+- `gofmt -l .` — must print nothing.
+- `go vet ./...` — reports suspicious constructs.
+- `go test ./...` — runs the test suite.
+- `bash -n scripts/*.sh` — parses every script.
+
+For UI changes, also run `wails dev` and confirm the window and terminal
+behave. `./scripts/bundle.sh` runs the same Go checks and additionally
+verifies the arm64/macOS 15 floor on a real build.
+
+## Open a pull request
+
+- Branch off `main`, push your branch, and open a pull request against `main`.
+- Write a clear, concise commit message and pull request description explaining
+  what changed and why.
+- Make sure the checks above pass, and mention anything you could not verify
+  locally.
+
+## Release
+
+Maintainers only. `info.productVersion` in `wails.json` is the single source of
+truth. Bump it, pass the quality gate, then tag and push:
+
+```sh
+# edit info.productVersion in wails.json
+./scripts/bundle.sh
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Attach `dist/termiz-macos-arm64.zip` and `dist/SHA256SUMS` to the GitHub
+Release. Intel Macs and universal binaries are not supported.
+
+## Resources
+
+- [Wails documentation](https://wails.io/docs/introduction)
+- [Vite documentation](https://vite.dev/guide/)
+- [xterm.js documentation](https://xtermjs.org/docs/)
