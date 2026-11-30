@@ -8,7 +8,7 @@ The project is maintained by
 
 ### Requirements
 
-- Go 1.26.0 or later (see `go.mod`)
+- Go 1.27.4 or later (see `go.mod`)
 - Node.js 20.19+ or 22.12+ (Vite's engine range; `frontend/` currently pins
   Vite 8) and pnpm 12 — `corepack enable` provisions the version pinned in
   `frontend/package.json`
@@ -67,9 +67,14 @@ Both plist templates in `build/darwin/` also declare `15.0` for the plain
 
 ## Code layout
 
-`main.go` boots Wails and embeds `frontend/dist`; `app.go` holds the methods
-bound to the frontend. The terminal UI is a Svelte 5 + Vite + xterm.js app in
-`frontend/`; `src/App.svelte` is the root and the terminal lives in
+`main.go` boots Wails, binds the app and embeds `frontend/dist`; it is the
+only Go file in the repository root because Wails v2 builds the package at
+the project root. `internal/app` holds `App` and the methods bound to the
+frontend; new Go features go in their own package under `internal/`. The app
+name and version are read from `wails.json` at startup, so its
+`info.productName` and `info.productVersion` are the only places to change
+them. The terminal UI is a Svelte 5 + Vite + xterm.js app in `frontend/`;
+`src/App.svelte` is the root and the terminal lives in
 `src/lib/Terminal.svelte`.
 Build metadata lives in `wails.json` (`outputfilename`, `info.productName`,
 `info.productVersion`), and the macOS bundle templates live in
