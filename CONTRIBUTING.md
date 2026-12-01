@@ -70,7 +70,10 @@ Both plist templates in `build/darwin/` also declare `15.0` for the plain
 `main.go` boots Wails, binds the app and embeds `frontend/dist`; it is the
 only Go file in the repository root because Wails v2 builds the package at
 the project root. `internal/app` holds `App` and the methods bound to the
-frontend; new Go features go in their own package under `internal/`. The app
+frontend; new Go features go in their own package under `internal/`. Shared
+foundations live in `internal/paths` (XDG config/state and the macOS log
+directory), `internal/logging` (the file logger mirrored to stderr) and
+`internal/config` (the typed configuration model and defaults). The app
 name and version are read from `wails.json` at startup, so its
 `info.productName` and `info.productVersion` are the only places to change
 them. The terminal UI is a Svelte 5 + Vite + xterm.js app in `frontend/`;
@@ -82,22 +85,26 @@ Build metadata lives in `wails.json` (`outputfilename`, `info.productName`,
 
 ## Check locally before opening a pull request
 
-Run these from the repository root and make sure they all pass:
+Run this from the repository root and make sure it passes:
 
 ```sh
-gofmt -l .
-go vet ./...
-go test ./...
-bash -n scripts/*.sh
+./scripts/gate.sh
 ```
 
-- `gofmt -l .` — must print nothing.
-- `go vet ./...` — reports suspicious constructs.
-- `go test ./...` — runs the test suite.
-- `bash -n scripts/*.sh` — parses every script.
+It parses every shell script and runs `gofmt -l`, `go vet ./...` and
+`go test ./...`, failing on the first problem. For UI changes, also run:
+
+```sh
+(cd frontend && pnpm run check)
+(cd frontend && pnpm run build)
+```
+
+- `scripts/gate.sh` — scripts parse, Go is formatted, vet is clean, tests pass.
+- `pnpm run check` — Svelte and TypeScript typecheck.
+- `pnpm run build` — production bundle.
 
 For UI changes, also run `wails dev` and confirm the window and terminal
-behave. `./scripts/bundle.sh` runs the same Go checks and additionally
+behave. `./scripts/bundle.sh` runs the same gate and additionally
 verifies the arm64/macOS 15 floor on a real build.
 
 ## Open a pull request

@@ -56,9 +56,7 @@ The bundle also answers informational flags from a terminal:
 
 ```bash
 wails dev                          # dev server with live frontend reload
-go test ./...                      # run tests
-go vet ./...                       # static analysis
-gofmt -l .                         # check formatting
+./scripts/gate.sh                  # quality gate: scripts, gofmt, vet, tests
 (cd frontend && pnpm run check)    # Svelte typecheck
 ./scripts/bundle.sh                # quality gate + macOS bundle
 ```
@@ -66,6 +64,10 @@ gofmt -l .                         # check formatting
 `./scripts/dev.sh` builds, installs to `/Applications`, and relaunches the
 bundle. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full command list and
 release process.
+
+The app logs to `~/Library/Logs/termiz.log` (visible in Console.app) and
+mirrors every line to stderr when launched from a terminal. The log is
+truncated at launch once it passes 1 MiB.
 
 ## License
 

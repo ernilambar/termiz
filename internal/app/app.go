@@ -10,6 +10,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"termiz/internal/logging"
 	"termiz/internal/terminal"
 )
 
@@ -49,24 +50,30 @@ func LoadConfig(data []byte) Config {
 type App struct {
 	ctx context.Context
 
+	config Config
+	logger *logging.Logger
+
 	mu      sync.Mutex
 	session *terminal.Session
 }
 
-// NewApp creates a new App application struct
-func NewApp() *App {
-	return &App{}
+// NewApp creates a new App application struct. The config carries the product
+// identity and logger receives application lines.
+func NewApp(config Config, logger *logging.Logger) *App {
+	return &App{config: config, logger: logger}
 }
 
 // Startup is called when the app starts. The context is saved
 // so we can call the runtime methods.
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+	a.logger.Printf("startup: window open")
 }
 
 // Shutdown stops the shell when the app closes.
 func (a *App) Shutdown(_ context.Context) {
 	a.StopTerminal()
+	a.logger.Printf("shutdown: window closed")
 }
 
 // StartTerminal launches a login shell in a pseudo-terminal sized to the
@@ -92,6 +99,7 @@ func (a *App) StartTerminal(cols, rows int) error {
 		},
 	)
 	if err != nil {
+		a.logger.Printf("terminal: start: %v", err)
 		return err
 	}
 

@@ -10,6 +10,8 @@ import (
 
 	"termiz/internal/app"
 	"termiz/internal/cli"
+	"termiz/internal/logging"
+	"termiz/internal/paths"
 )
 
 //go:embed all:frontend/dist
@@ -24,7 +26,11 @@ func main() {
 	if cli.Run(os.Args[1:], config.Name, config.Version, os.Stdout) {
 		return
 	}
-	application := app.NewApp()
+
+	logger := openLogger(config)
+	defer func() { _ = logger.Close() }()
+
+	application := app.NewApp(config, logger)
 
 	// Create application with options
 	err := wails.Run(&options.App{
@@ -44,6 +50,35 @@ func main() {
 	})
 
 	if err != nil {
-		println("Error:", err.Error())
+		logger.Printf("startup: %v", err)
 	}
+}
+
+// openLogger writes the application log to ~/Library/Logs and mirrors it to
+// stderr. A log that cannot be opened never blocks startup.
+func openLogger(config app.Config) *logging.Logger {
+	logFile, err := paths.LogFile(config.Name)
+	if err != nil {
+		logger := logging.New(os.Stderr)
+		logger.Printf("logging: %v", err)
+		return logger
+	}
+
+	logger, err := logging.Open(logFile, logging.DefaultMaxBytes)
+	if err != nil {
+		logger = logging.New(os.Stderr)
+		logger.Printf("logging: %s unavailable: %v", logFile, err)
+		return logger
+	}
+
+	configFile, err := paths.ConfigFile(config.Name)
+	if err != nil {
+		logger.Printf("config file: %v", err)
+		return logger
+	}
+	_, statErr := os.Stat(configFile)
+	logger.Printf("%s %s started; config %s (exists: %t); log %s",
+		config.Name, config.Version, configFile, statErr == nil, logFile)
+
+	return logger
 }

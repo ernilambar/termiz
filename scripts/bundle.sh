@@ -50,21 +50,8 @@ export CGO_CFLAGS="-mmacosx-version-min=15.0 ${CGO_CFLAGS:-}"
 export CGO_LDFLAGS="-mmacosx-version-min=15.0 ${CGO_LDFLAGS:-}"
 export MACOSX_DEPLOYMENT_TARGET=15.0
 
-printf '==> scripts\n'
-bash -n scripts/*.sh
-
-printf '==> gofmt\n'
-unformatted="$(gofmt -l .)"
-if [ -n "$unformatted" ]; then
-    printf 'error: not gofmt-formatted:\n%s\n' "$unformatted" >&2
-    exit 1
-fi
-
-printf '==> go vet\n'
-go vet ./...
-
-printf '==> go test\n'
-go test ./...
+printf '==> gate\n'
+"$root/scripts/gate.sh"
 
 printf '==> wails build (release)\n'
 wails build \
