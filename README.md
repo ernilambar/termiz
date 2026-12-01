@@ -74,8 +74,11 @@ to home.
 
 `font.family`, `font.size`, `font.line_height`, `theme.name`,
 `terminal.scrollback_rows`, and the cursor keys apply to the terminal, and
-⌘⇧, re-applies them live along with the window chrome and background. With
-`terminal.cursor_lock` on, programs cannot change the cursor shape.
+⌘⇧, re-applies only the keys that changed, along with the window chrome,
+background and maximize state. Geometry, `terminal.shell`, `terminal.dir`,
+OSC 52 and the download directory need a restart; the reload logs list what
+was applied and what waits for the next launch. With `terminal.cursor_lock` on,
+programs cannot change the cursor shape.
 
 ## Development
 

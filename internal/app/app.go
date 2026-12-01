@@ -14,7 +14,6 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"termiz/internal/appearance"
 	"termiz/internal/config"
 	"termiz/internal/cursorlock"
 	"termiz/internal/dialog"
@@ -25,13 +24,11 @@ import (
 	"termiz/internal/shellpath"
 	"termiz/internal/state"
 	"termiz/internal/terminal"
-	"termiz/internal/themes"
 )
 
 const (
 	terminalOutputEvent   = "terminal:output"
 	terminalExitEvent     = "terminal:exit"
-	settingsChangedEvent  = "settings:changed"
 	quitConfirmTitle      = "Quit while the shell is running?"
 	quitConfirmMessage    = "Quitting Termiz stops the running shell."
 	settingsFailedMessage = "The configuration file could not be opened. See the log for details."
@@ -340,109 +337,9 @@ func (a *App) openSettings() {
 	}()
 }
 
-// reloadConfiguration re-reads the whole chain off the main thread and hands
-// the view-relevant values to the frontend. Unreadable or invalid files keep
-// the running settings.
-func (a *App) reloadConfiguration() {
-	go func() {
-		path, err := paths.ConfigFile(a.product.Name)
-		if err != nil {
-			a.logger.Configf("%v; keeping current settings", err)
-			return
-		}
-
-		settings, warnings, err := config.Load(path)
-		if err != nil {
-			a.logger.Configf("%v; keeping current settings", err)
-			return
-		}
-		for _, warning := range warnings {
-			a.logger.Configf("%s", warning)
-		}
-
-		a.settingsMu.Lock()
-		a.settings = settings
-		a.settingsMu.Unlock()
-		a.logger.Printf("reload: %s", path)
-
-		// The view applies fonts, theme and cursor settings from the event;
-		// the window chrome and cursor lock are backend concerns.
-		a.applyWindowTheme(settings)
-		a.mu.Lock()
-		filter := a.filter
-		a.mu.Unlock()
-		if filter != nil {
-			filter.SetLocked(settings.Terminal.CursorLock)
-		}
-
-		runtime.EventsEmit(a.ctx, settingsChangedEvent, a.TerminalSettings())
-	}()
-}
-
 func (a *App) settingsError(err error) {
 	a.logger.Printf("settings: %v", err)
 	dialog.Alert(a.product.Name+" — Settings", settingsFailedMessage+"\n\n"+err.Error())
-}
-
-// applyWindowTheme keeps the native window chrome and background in step with
-// the terminal theme. It runs off the main thread; the runtime setters and the
-// appearance shim dispatch where AppKit requires.
-func (a *App) applyWindowTheme(settings config.Config) {
-	view := themeView(settings.Theme.Name)
-	if r, g, b, ok := themes.ParseHex(view.Background); ok {
-		runtime.WindowSetBackgroundColour(a.ctx, r, g, b, 255)
-	}
-	appearance.Set(view.Light)
-}
-
-// themeView resolves a theme name into the colors the terminal view needs.
-// The Default theme has no colors of its own, so its palette is the built-in
-// VS Code Dark+ approximation the terminal library uses.
-func themeView(name string) ThemeView {
-	theme, ok := themes.Lookup(name)
-	if !ok || theme.Name == themes.DefaultName {
-		return defaultThemeView()
-	}
-
-	view := ThemeView{
-		Name:                theme.Name,
-		Background:          theme.Background,
-		Foreground:          theme.Foreground,
-		Cursor:              firstNonEmpty(theme.Cursor, theme.Foreground),
-		CursorAccent:        firstNonEmpty(theme.CursorText, theme.Background),
-		SelectionBackground: firstNonEmpty(theme.SelectionBackground, theme.ANSI[8]),
-		SelectionForeground: firstNonEmpty(theme.SelectionForeground, theme.Foreground),
-		ANSI:                append([]string(nil), theme.ANSI[:]...),
-		Light:               theme.IsLight(),
-	}
-	return view
-}
-
-func defaultThemeView() ThemeView {
-	return ThemeView{
-		Name:                themes.DefaultName,
-		Background:          "#141418",
-		Foreground:          "#e5e5e5",
-		Cursor:              "#e5e5e5",
-		CursorAccent:        "#141418",
-		SelectionBackground: "#264f78",
-		SelectionForeground: "#e5e5e5",
-		ANSI: []string{
-			"#000000", "#cd3131", "#0dbc79", "#e5e510",
-			"#2472c8", "#bc3fbc", "#11a8cd", "#e5e5e5",
-			"#666666", "#f14c4c", "#23d18b", "#f5f543",
-			"#3b8eea", "#d670d6", "#29b8db", "#e5e5e5",
-		},
-	}
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		if value != "" {
-			return value
-		}
-	}
-	return ""
 }
 
 func (a *App) shellAlive() bool {
@@ -498,19 +395,6 @@ func localDirectory(value string) string {
 		return ""
 	}
 	return parsed.Path
-}
-
-// colorFGBG tells programs whether the theme is light or dark: foreground and
-// background as ANSI color numbers.
-func colorFGBG(settings config.Config) string {
-	name := settings.Theme.Name
-	if name == "" {
-		name = themes.DefaultName
-	}
-	if theme, ok := themes.Lookup(name); ok && theme.IsLight() {
-		return "0;15"
-	}
-	return "15;0"
 }
 
 func (a *App) currentSession() (*terminal.Session, error) {

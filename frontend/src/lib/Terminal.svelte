@@ -12,12 +12,29 @@
     // xterm.js defaults to 1000 rows; the config's 0 means "library default".
     const libraryScrollback = 1000;
     const fontFallbacks = 'Menlo, Monaco, "SF Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace';
+    // DECSCUSR 0 clears a program's cursor override, so the configured shape
+    // applies again when the cursor lock is on.
+    const resetCursorStyle = '\x1b[0 q';
 
-    let {settings = null}: {settings?: app.TerminalSettings | null} = $props();
+    let {
+        settings = null,
+        changed = null,
+    }: {
+        settings?: app.TerminalSettings | null;
+        changed?: string[] | null;
+    } = $props();
 
     let host: HTMLDivElement | undefined = $state();
     let term: Terminal | undefined;
     let fit: FitAddon | undefined;
+
+    function wants(keys: string[] | null, key: string): boolean {
+        return keys === null || keys.includes(key);
+    }
+
+    function wantsPrefix(keys: string[] | null, prefix: string): boolean {
+        return keys === null || keys.some((key) => key.startsWith(prefix));
+    }
 
     function fontFamily(family: string | undefined): string {
         const name = (family ?? '').trim();
@@ -95,24 +112,45 @@
         return options;
     }
 
-    function applySettings(target: Terminal, current: app.TerminalSettings) {
-        target.options.fontFamily = fontFamily(current.fontFamily);
-        target.options.fontSize = current.fontSize;
-        target.options.lineHeight = current.lineHeight;
-        target.options.scrollback = scrollback(current.scrollback);
-        target.options.cursorStyle = cursorStyle(current.cursorStyle);
-        target.options.cursorBlink = current.cursorBlink;
-        target.options.theme = terminalTheme(current.theme);
+    // applySettings applies only the keys a reload reported (or everything when
+    // keys is null), so unrelated runtime state such as a font zoom survives.
+    function applySettings(target: Terminal, current: app.TerminalSettings, keys: string[] | null) {
+        const fontChanged = wantsPrefix(keys, 'font.');
+        if (fontChanged) {
+            target.options.fontFamily = fontFamily(current.fontFamily);
+            target.options.fontSize = current.fontSize;
+            target.options.lineHeight = current.lineHeight;
+        }
+
+        if (wants(keys, 'terminal.scrollback_rows')) {
+            target.options.scrollback = scrollback(current.scrollback);
+        }
+
+        if (wantsPrefix(keys, 'terminal.cursor_')) {
+            target.options.cursorStyle = cursorStyle(current.cursorStyle);
+            target.options.cursorBlink = current.cursorBlink;
+            if (current.cursorLock) {
+                target.write(resetCursorStyle);
+            }
+        }
+
+        if (wants(keys, 'theme.name')) {
+            target.options.theme = terminalTheme(current.theme);
+        }
+
+        if (fontChanged) {
+            fit?.fit();
+            ResizeTerminal(target.cols, target.rows).catch(console.error);
+        }
     }
 
     $effect(() => {
         const current = settings;
+        const keys = changed;
         if (!term || !current) {
             return;
         }
-        applySettings(term, current);
-        fit?.fit();
-        ResizeTerminal(term.cols, term.rows).catch(console.error);
+        applySettings(term, current, keys);
     });
 
     onMount(() => {
