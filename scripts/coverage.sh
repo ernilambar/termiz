@@ -10,9 +10,14 @@ minimum=80
 packages=(config cli keys state themes)
 failed=0
 
+# One test run supplies every package line; re-running go test per package
+# would execute the suite once per package plus once more for the full output.
 printf '==> coverage floor: %s%%\n' "$minimum"
+coverage="$(go test -cover ./...)"
+printf '%s\n' "$coverage"
+
 for name in "${packages[@]}"; do
-    line="$(go test -cover "./internal/$name/" | tail -1)"
+    line="$(printf '%s\n' "$coverage" | sed -n "\#/internal/$name[[:space:]]#p" | tail -1)"
     printf '%s\n' "$line"
 
     percent="$(printf '%s' "$line" | sed -n 's/.*coverage: \([0-9.]*\)%.*/\1/p')"
@@ -26,8 +31,5 @@ for name in "${packages[@]}"; do
         failed=1
     fi
 done
-
-printf '==> full coverage\n'
-go test -cover ./...
 
 exit "$failed"
