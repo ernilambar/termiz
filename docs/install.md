@@ -60,9 +60,11 @@ The bundle also answers informational flags when run from a terminal:
 /Applications/termiz.app/Contents/MacOS/termiz --version
 /Applications/termiz.app/Contents/MacOS/termiz -h        # same as --help
 /Applications/termiz.app/Contents/MacOS/termiz -V        # same as --version
+/Applications/termiz.app/Contents/MacOS/termiz themes    # theme names, Default first
 ```
 
-The words `help` and `version` behave the same as the flags. Running without
+The words `help`, `version` and `themes` behave the same as the flags. `help`
+also prints the configuration path and whether the file exists. Running without
 arguments opens the terminal window.
 
 ## Uninstall

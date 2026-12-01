@@ -72,16 +72,22 @@ only Go file in the repository root because Wails v2 builds the package at
 the project root. `internal/app` holds `App` and the methods bound to the
 frontend; new Go features go in their own package under `internal/`. Shared
 foundations live in `internal/paths` (XDG config/state and the macOS log
-directory), `internal/logging` (the file logger mirrored to stderr) and
-`internal/config` (the typed configuration model and defaults). The app
-name and version are read from `wails.json` at startup, so its
-`info.productName` and `info.productVersion` are the only places to change
-them. The terminal UI is a Svelte 5 + Vite + xterm.js app in `frontend/`;
-`src/App.svelte` is the root and the terminal lives in
-`src/lib/Terminal.svelte`.
+directory), `internal/logging` (the file logger mirrored to stderr),
+`internal/config` (the TOML model, defaults, validation and the `config_file`
+include chain), `internal/cli` (help, version and theme listing) and
+`internal/themes` (the embedded color corpus). The app name and version are
+read from `wails.json` at startup, so its `info.productName` and
+`info.productVersion` are the only places to change them. The terminal UI is a
+Svelte 5 + Vite + xterm.js app in `frontend/`; `src/App.svelte` is the root and
+the terminal lives in `src/lib/Terminal.svelte`.
 Build metadata lives in `wails.json` (`outputfilename`, `info.productName`,
 `info.productVersion`), and the macOS bundle templates live in
 `build/darwin/`.
+
+The color corpus in `internal/themes/themes.gen.json` is generated, not hand
+edited: `./scripts/themes.sh` fetches a pinned commit of
+[mbadolato/iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes)
+(MIT) and rewrites the file with `internal/themes/gen`.
 
 ## Check locally before opening a pull request
 

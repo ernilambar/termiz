@@ -10,6 +10,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"termiz/internal/config"
 	"termiz/internal/logging"
 	"termiz/internal/terminal"
 )
@@ -50,17 +51,17 @@ func LoadConfig(data []byte) Config {
 type App struct {
 	ctx context.Context
 
-	config Config
-	logger *logging.Logger
+	settings config.Config
+	logger   *logging.Logger
 
 	mu      sync.Mutex
 	session *terminal.Session
 }
 
-// NewApp creates a new App application struct. The config carries the product
-// identity and logger receives application lines.
-func NewApp(config Config, logger *logging.Logger) *App {
-	return &App{config: config, logger: logger}
+// NewApp creates a new App application struct. settings is the resolved
+// configuration, so later phases can apply it without re-reading the file.
+func NewApp(settings config.Config, logger *logging.Logger) *App {
+	return &App{settings: settings, logger: logger}
 }
 
 // Startup is called when the app starts. The context is saved

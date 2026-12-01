@@ -48,9 +48,14 @@ The bundle also answers informational flags from a terminal:
 
 | Argument | Description |
 | --- | --- |
-| `-h`, `--help`, `help` | Show usage |
+| `-h`, `--help`, `help` | Show usage and the configuration path |
 | `-V`, `--version`, `version` | Print the version |
+| `themes` | List theme names, `Default` first, one per line |
 | _(none)_ | Open the terminal window |
+
+Configuration is optional. Termiz reads `$XDG_CONFIG_HOME/termiz/config.toml`
+(`~/.config/termiz/config.toml` by default) when it exists and never writes to
+it; a missing file means the defaults.
 
 ## Development
 
