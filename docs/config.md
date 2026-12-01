@@ -33,7 +33,7 @@ comment header only. An existing file is never modified.
 | --- | --- | --- |
 | `config_file` | `""` | Load this file first as the base |
 | `window.maximize` | `true` | Zoom to the visible screen area on launch |
-| `window.confirm_on_quit` | `false` | Ask before closing while a shell runs |
+| `window.confirm_on_quit` | `true` | Ask before closing while a shell runs |
 | `window.width` / `window.height` | `1000` / `640` | Size when not maximized |
 | `window.min_width` / `window.min_height` | `400` / `240` | Minimum size |
 | `window.padding` | `8` | Edge inset between window and terminal, 0–64 |
@@ -130,8 +130,10 @@ The log lists `reload: applied …`, `reload: restart required: …`, or
 
 - OSC 52 clipboard writes are off unless `terminal.allow_osc52 = true`.
 - OSC 1337 downloads are off unless `terminal.download_dir` is set. Names are
-  reduced to a base name, files are created mode 0600, and an existing file is
-  never overwritten (a numeric suffix is added instead).
+  reduced to a base name, files are created mode 0600 and quarantined (Gatekeeper
+  checks them before they open), and an existing file is never overwritten (a
+  numeric suffix is added instead). One transfer holds at most 7.5 MB; a larger
+  one is dropped.
 - OSC 7 working-directory reports are accepted only from local `file://` URIs;
   a remote host is ignored.
 - The session state file is written atomically with mode 0600.

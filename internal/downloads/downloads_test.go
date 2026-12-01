@@ -5,12 +5,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 func TestSaveWritesInsideTheDirectory(t *testing.T) {
 	dir := t.TempDir()
 
-	path, err := Save(dir, "photo.png", []byte("data"))
+	path, err := Save(dir, "photo.png", "test", []byte("data"))
 	if err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -45,7 +47,7 @@ func TestSaveStripsTraversal(t *testing.T) {
 	}
 
 	for name, wantBase := range cases {
-		path, err := Save(dir, name, []byte("x"))
+		path, err := Save(dir, name, "test", []byte("x"))
 		if err != nil {
 			t.Fatalf("Save(%q): %v", name, err)
 		}
@@ -62,25 +64,25 @@ func TestSaveRejectsEmptyAndHiddenNames(t *testing.T) {
 	dir := t.TempDir()
 
 	for _, name := range []string{"", "   ", ".", "..", ".hidden", `..\..\win`} {
-		if _, err := Save(dir, name, []byte("x")); err == nil {
+		if _, err := Save(dir, name, "test", []byte("x")); err == nil {
 			t.Errorf("Save(%q) error = nil, want a rejection", name)
 		}
 	}
 }
 
 func TestSaveRejectsDisabledDownloads(t *testing.T) {
-	if _, err := Save("", "file", []byte("x")); err == nil {
+	if _, err := Save("", "file", "test", []byte("x")); err == nil {
 		t.Fatal("Save without a directory succeeded")
 	}
 }
 
 func TestSaveAddsSuffixInsteadOfOverwriting(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := Save(dir, "notes.txt", []byte("one")); err != nil {
+	if _, err := Save(dir, "notes.txt", "test", []byte("one")); err != nil {
 		t.Fatalf("first Save: %v", err)
 	}
 
-	path, err := Save(dir, "notes.txt", []byte("two"))
+	path, err := Save(dir, "notes.txt", "test", []byte("two"))
 	if err != nil {
 		t.Fatalf("second Save: %v", err)
 	}
@@ -100,11 +102,28 @@ func TestSaveAddsSuffixInsteadOfOverwriting(t *testing.T) {
 func TestSaveCreatesTheDirectory(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "nested", "downloads")
 
-	path, err := Save(dir, "file.bin", []byte("x"))
+	path, err := Save(dir, "file.bin", "test", []byte("x"))
 	if err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	if !strings.HasPrefix(path, dir) {
 		t.Errorf("path = %q, want it inside %q", path, dir)
+	}
+}
+
+func TestSaveQuarantinesTheFile(t *testing.T) {
+	path, err := Save(t.TempDir(), "script.command", "test", []byte("x"))
+	if err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	buf := make([]byte, 256)
+	n, err := unix.Getxattr(path, quarantineAttr, buf)
+	if err != nil {
+		t.Fatalf("Getxattr: %v", err)
+	}
+	value := string(buf[:n])
+	if !strings.HasPrefix(value, "0081;") || !strings.HasSuffix(value, ";test;") {
+		t.Errorf("quarantine = %q, want 0081;<time>;test;", value)
 	}
 }

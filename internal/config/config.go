@@ -108,7 +108,7 @@ func Default() Config {
 	return Config{
 		Window: Window{
 			Maximize:      true,
-			ConfirmOnQuit: false,
+			ConfirmOnQuit: true,
 			Width:         1000,
 			Height:        640,
 			MinWidth:      400,

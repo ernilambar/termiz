@@ -34,7 +34,6 @@
     import FailureBox from './terminal/FailureBox.svelte';
 
     const outputEvent = 'terminal:output';
-    const exitEvent = 'terminal:exit';
     const resetCursorStyle = '\x1b[0 q';
     const minFontSize = 6;
     const maxFontSize = 72;
@@ -581,7 +580,6 @@
         };
 
         EventsOn(outputEvent, output);
-        EventsOn(exitEvent, () => term!.write('\r\n[process exited]\r\n'));
 
         const observer = new ResizeObserver(() => {
             fit!.fit();
@@ -669,7 +667,6 @@
             cursorShape = 'default';
             observer.disconnect();
             EventsOff(outputEvent);
-            EventsOff(exitEvent);
             term!.dispose();
             term = undefined;
             fit = undefined;

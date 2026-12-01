@@ -11,8 +11,10 @@ import (
 	"termiz/internal/notify"
 )
 
-// maxDownloadBytes bounds one OSC 1337 transfer.
-const maxDownloadBytes = 10 << 20
+// maxDownloadBytes bounds one decoded OSC 1337 transfer. The terminal view
+// drops sequences over 10,000,000 characters, and base64 decodes 4 characters
+// into 3 bytes, so nothing larger can arrive.
+const maxDownloadBytes = 10_000_000 / 4 * 3
 
 // TerminalOutputAck releases the bytes the view finished writing, letting the
 // output pump resume after backpressure.
@@ -57,7 +59,7 @@ func (a *App) SaveDownload(name, data string) error {
 		return fmt.Errorf("download %q is too large", name)
 	}
 
-	path, err := downloads.Save(dir, name, decoded)
+	path, err := downloads.Save(dir, name, a.product.Name, decoded)
 	if err != nil {
 		a.logger.Printf("download: %v", err)
 		return err
@@ -66,8 +68,12 @@ func (a *App) SaveDownload(name, data string) error {
 	return nil
 }
 
-// Notify shows a macOS notification requested by the shell (OSC 9/777).
+// Notify shows a macOS notification requested by the shell (OSC 9/777). At
+// most one is shown per second; the rest are dropped silently.
 func (a *App) Notify(title, body string) error {
+	if !a.notifyLimit.Allow() {
+		return nil
+	}
 	if title == "" {
 		title = a.product.Name
 	}

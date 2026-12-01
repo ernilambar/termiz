@@ -1,8 +1,8 @@
 # Usage
 
 Termiz opens one window with one login shell. Closing the window stops the
-shell; a shell that exits on its own closes the window. With
-`window.confirm_on_quit = true`, closing while the shell runs asks first.
+shell; a shell that exits on its own closes the window. Closing while the
+shell runs asks first; set `window.confirm_on_quit = false` to skip the prompt.
 
 ## Command line
 
@@ -96,7 +96,8 @@ When the shell emits OSC 133 semantic prompts:
 - Cmd-click OSC 8 hyperlinks and detected URLs to open them in the browser.
 - Sixel and iTerm2 inline images render in place.
 - Programs can post macOS notifications (OSC 9, OSC 777) and report progress
-  (OSC 9;4), shown as a thin bar above the terminal.
+  (OSC 9;4), shown as a thin bar above the terminal. At most one notification
+  is shown per second; extras are dropped.
 - Desktop notifications also fire when a command that ran for 10 seconds or
   more finishes while the window is in the background.
 - OSC 22 pointer shapes change the terminal cursor.

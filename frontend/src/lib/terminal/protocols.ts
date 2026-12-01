@@ -32,7 +32,9 @@ export interface ProtocolHandle {
 }
 
 const maxClipboardBytes = 128 * 1024;
-const maxDownloadBytes = 14 * 1024 * 1024;
+// xterm drops any OSC sequence longer than this many characters before a
+// handler sees it (PAYLOAD_LIMIT), so it bounds a transfer's base64 payload.
+const maxDownloadChars = 10_000_000;
 const maxMarks = 200;
 // A command that ran this long while the window was in the background gets a
 // notification when it finishes.
@@ -123,14 +125,19 @@ export function registerProtocols(terminal: Terminal, callbacks: ProtocolCallbac
                 disposable.dispose();
             }
             for (const mark of marks) {
-                mark.prompt.dispose();
-                mark.command?.dispose();
-                mark.output?.dispose();
-                mark.finished?.dispose();
+                disposeMark(mark);
             }
             marks.length = 0;
         },
     };
+}
+
+// disposeMark releases every marker a command registered.
+function disposeMark(mark: CommandMark): void {
+    mark.prompt.dispose();
+    mark.command?.dispose();
+    mark.output?.dispose();
+    mark.finished?.dispose();
 }
 
 function parseProgress(data: string): Progress | null {
@@ -179,8 +186,9 @@ function handleSemanticPrompt(
             marks.push({prompt: marker});
             while (marks.length > maxMarks) {
                 const removed = marks.shift();
-                removed?.prompt.dispose();
-                removed?.command?.dispose();
+                if (removed) {
+                    disposeMark(removed);
+                }
             }
         }
         return;
@@ -241,7 +249,7 @@ function handleFileTransfer(data: string, callbacks: ProtocolCallbacks): boolean
     }
 
     const payload = data.slice(colon + 1).replace(/\s+/g, '');
-    if (!payload || payload.length > maxDownloadBytes) {
+    if (!payload || payload.length > maxDownloadChars) {
         return true;
     }
 

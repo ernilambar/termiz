@@ -23,7 +23,7 @@ func TestDiffLiveKeys(t *testing.T) {
 		want  string
 	}{
 		{"padding", func(c *config.Config) { c.Window.Padding = 20 }, "window.padding"},
-		{"confirm", func(c *config.Config) { c.Window.ConfirmOnQuit = true }, "window.confirm_on_quit"},
+		{"confirm", func(c *config.Config) { c.Window.ConfirmOnQuit = false }, "window.confirm_on_quit"},
 		{"maximize", func(c *config.Config) { c.Window.Maximize = false }, "window.maximize"},
 		{"font family", func(c *config.Config) { c.Font.Family = "SF Mono" }, "font.family"},
 		{"font size", func(c *config.Config) { c.Font.Size = 16 }, "font.size"},

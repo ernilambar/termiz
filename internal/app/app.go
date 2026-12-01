@@ -20,6 +20,7 @@ import (
 	"termiz/internal/editor"
 	"termiz/internal/keys"
 	"termiz/internal/logging"
+	"termiz/internal/notify"
 	"termiz/internal/paths"
 	"termiz/internal/pipe"
 	"termiz/internal/process"
@@ -30,7 +31,6 @@ import (
 
 const (
 	terminalOutputEvent   = "terminal:output"
-	terminalExitEvent     = "terminal:exit"
 	quitConfirmTitle      = "Quit while the shell is running?"
 	quitConfirmMessage    = "Quitting Termiz stops the running shell."
 	settingsFailedMessage = "The configuration file could not be opened. See the log for details."
@@ -114,6 +114,9 @@ type App struct {
 
 	// statePath is the session state file, empty when it cannot be resolved.
 	statePath string
+
+	// notifyLimit drops notification bursts from programs.
+	notifyLimit *notify.Limiter
 }
 
 // NewApp creates a new App application struct. product carries the identity
@@ -124,7 +127,13 @@ func NewApp(product Config, settings config.Config, logger *logging.Logger) *App
 		logger.Printf("state: %v", err)
 		statePath = ""
 	}
-	return &App{product: product, settings: settings, logger: logger, statePath: statePath}
+	return &App{
+		product:     product,
+		settings:    settings,
+		logger:      logger,
+		statePath:   statePath,
+		notifyLimit: notify.NewLimiter(notify.DefaultInterval),
+	}
 }
 
 // Startup is called when the app starts. The context is saved
@@ -171,8 +180,8 @@ func (a *App) SetWindowTitle(title string) {
 }
 
 // StartTerminal launches the resolved shell in a pseudo-terminal sized to the
-// terminal view. Output arrives as base64-encoded chunks on terminal:output
-// and terminal:exit is emitted when the shell exits on its own.
+// terminal view. Output arrives as base64-encoded chunks on terminal:output,
+// and the app quits when the shell exits on its own.
 func (a *App) StartTerminal(cols, rows int) error {
 	settings := a.currentSettings()
 
@@ -224,7 +233,6 @@ func (a *App) StartTerminal(cols, rows int) error {
 		func() {
 			// The shell exiting on its own closes the window without a prompt,
 			// as the single-shell window has nothing left to show.
-			runtime.EventsEmit(a.ctx, terminalExitEvent)
 			runtime.Quit(a.ctx)
 		},
 	)

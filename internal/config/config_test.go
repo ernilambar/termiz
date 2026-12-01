@@ -16,8 +16,8 @@ func TestDefaultMatchesDocumentedValues(t *testing.T) {
 	if !got.Window.Maximize {
 		t.Error("window.maximize = false, want true")
 	}
-	if got.Window.ConfirmOnQuit {
-		t.Error("window.confirm_on_quit = true, want false")
+	if !got.Window.ConfirmOnQuit {
+		t.Error("window.confirm_on_quit = false, want true")
 	}
 	if got.Window.Width != 1000 || got.Window.Height != 640 {
 		t.Errorf("window size = %dx%d, want 1000x640", got.Window.Width, got.Window.Height)
@@ -109,7 +109,7 @@ config_file = ""
 
 [window]
 maximize = false
-confirm_on_quit = true
+confirm_on_quit = false
 width = 1200
 height = 800
 min_width = 500
@@ -147,7 +147,7 @@ jump-failure = "none"
 		t.Fatalf("warnings = %v, want none", warnings)
 	}
 
-	if cfg.Window.Maximize || !cfg.Window.ConfirmOnQuit {
+	if cfg.Window.Maximize || cfg.Window.ConfirmOnQuit {
 		t.Errorf("window booleans = %+v", cfg.Window)
 	}
 	if cfg.Window.Width != 1200 || cfg.Window.Height != 800 || cfg.Window.MinWidth != 500 || cfg.Window.MinHeight != 300 {
