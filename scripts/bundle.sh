@@ -50,11 +50,17 @@ export CGO_CFLAGS="-mmacosx-version-min=15.0 ${CGO_CFLAGS:-}"
 export CGO_LDFLAGS="-mmacosx-version-min=15.0 ${CGO_LDFLAGS:-}"
 export MACOSX_DEPLOYMENT_TARGET=15.0
 
+# main.go embeds all:frontend/dist, so the assets must exist before the gate
+# compiles the Go packages. wails build below reuses this build via -s.
+printf '==> frontend build\n'
+(cd frontend && pnpm install --frozen-lockfile && pnpm run build)
+
 printf '==> gate\n'
 "$root/scripts/gate.sh"
 
 printf '==> wails build (release)\n'
 wails build \
+    -s \
     -platform darwin/arm64 \
     -clean \
     -trimpath \

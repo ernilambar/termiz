@@ -48,14 +48,14 @@ jobs:
         working-directory: frontend
         run: pnpm install --frozen-lockfile
 
-      - name: Go gate
-        run: ./scripts/gate.sh
-
       - name: Frontend checks
         working-directory: frontend
         run: |
           pnpm test
           pnpm run build
+
+      - name: Go gate
+        run: ./scripts/gate.sh
 
       - name: Coverage
         run: ./scripts/coverage.sh
