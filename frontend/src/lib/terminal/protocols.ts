@@ -112,10 +112,9 @@ export function registerProtocols(terminal: Terminal, callbacks: ProtocolCallbac
         return true;
     });
 
-    on(1337, (data) => {
-        handleFileTransfer(data, callbacks);
-        return true;
-    });
+    // Returning false passes inline images and other 1337 commands on to the
+    // image addon, whose handler was registered earlier and runs after this one.
+    on(1337, (data) => handleFileTransfer(data, callbacks));
 
     return {
         marks,
@@ -216,21 +215,18 @@ function handleSemanticPrompt(
     }
 }
 
-function handleFileTransfer(data: string, callbacks: ProtocolCallbacks): void {
+// handleFileTransfer saves OSC 1337 file transfers and reports whether it
+// consumed the sequence.
+function handleFileTransfer(data: string, callbacks: ProtocolCallbacks): boolean {
     if (!data.startsWith('File=')) {
-        return;
+        return false;
     }
     const colon = data.indexOf(':');
     if (colon < 0) {
-        return;
+        return false;
     }
 
     const header = data.slice('File='.length, colon);
-    const payload = data.slice(colon + 1).replace(/\s+/g, '');
-    if (!payload || payload.length > maxDownloadBytes) {
-        return;
-    }
-
     const params = new Map<string, string>();
     for (const part of header.split(';')) {
         const separator = part.indexOf('=');
@@ -241,15 +237,21 @@ function handleFileTransfer(data: string, callbacks: ProtocolCallbacks): void {
 
     // Inline images are rendered by the image addon; only transfers are saved.
     if (params.get('inline') === '1') {
-        return;
+        return false;
+    }
+
+    const payload = data.slice(colon + 1).replace(/\s+/g, '');
+    if (!payload || payload.length > maxDownloadBytes) {
+        return true;
     }
 
     const encodedName = params.get('name');
     const name = encodedName ? decodeBase64(encodedName) : null;
     if (!name) {
-        return;
+        return true;
     }
     callbacks.saveDownload(name, payload);
+    return true;
 }
 
 function decodeBase64(encoded: string): string | null {

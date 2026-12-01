@@ -174,6 +174,12 @@ func shellEnv(opts Options) []string {
 	}
 
 	env := os.Environ()
+	// Apps launched from Finder or the Dock inherit no locale, which leaves the
+	// shell in the C locale and breaks UTF-8 input and output.
+	if !hasLocale(env) {
+		overrides["LANG"] = defaultLocale
+	}
+
 	filtered := make([]string, 0, len(env)+len(overrides))
 	for _, entry := range env {
 		name, _, _ := strings.Cut(entry, "=")
@@ -184,10 +190,25 @@ func shellEnv(opts Options) []string {
 	}
 
 	// Map iteration is unordered, so append the overrides in a fixed order.
-	for _, name := range []string{"TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "COLORFGBG"} {
+	for _, name := range []string{"TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "COLORFGBG", "LANG"} {
 		if value := overrides[name]; value != "" {
 			filtered = append(filtered, name+"="+value)
 		}
 	}
 	return filtered
+}
+
+// defaultLocale is used when the environment carries no locale of its own.
+const defaultLocale = "en_US.UTF-8"
+
+// hasLocale reports whether env sets any variable that selects the character
+// encoding.
+func hasLocale(env []string) bool {
+	for _, entry := range env {
+		name, value, _ := strings.Cut(entry, "=")
+		if value != "" && (name == "LANG" || name == "LC_ALL" || name == "LC_CTYPE") {
+			return true
+		}
+	}
+	return false
 }

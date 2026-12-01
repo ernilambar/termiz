@@ -573,8 +573,11 @@
                 return;
             }
             const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0));
-            term!.write(bytes);
-            App.TerminalOutputAck(bytes.length).catch(console.error);
+            // Ack once xterm has parsed the chunk, not when it is queued, so
+            // the backend's pending limit throttles the program.
+            term!.write(bytes, () => {
+                App.TerminalOutputAck(bytes.length).catch(console.error);
+            });
         };
 
         EventsOn(outputEvent, output);

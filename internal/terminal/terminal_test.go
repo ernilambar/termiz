@@ -194,6 +194,35 @@ func TestShellEnvOmitsEmptyOverrides(t *testing.T) {
 	}
 }
 
+func TestShellEnvDefaultsLocale(t *testing.T) {
+	t.Setenv("LANG", "")
+	t.Setenv("LC_ALL", "")
+	t.Setenv("LC_CTYPE", "")
+
+	env := shellEnv(Options{})
+	if got := envMap(env)["LANG"]; got != defaultLocale {
+		t.Errorf("LANG = %q, want %q", got, defaultLocale)
+	}
+	if count := countEnv(env, "LANG="); count != 1 {
+		t.Errorf("LANG appears %d times, want once", count)
+	}
+}
+
+func TestShellEnvKeepsInheritedLocale(t *testing.T) {
+	t.Setenv("LANG", "")
+	t.Setenv("LC_ALL", "")
+	t.Setenv("LC_CTYPE", "de_DE.UTF-8")
+
+	env := shellEnv(Options{})
+	got := envMap(env)
+	if got["LANG"] != "" {
+		t.Errorf("LANG = %q, want it left unset", got["LANG"])
+	}
+	if got["LC_CTYPE"] != "de_DE.UTF-8" {
+		t.Errorf("LC_CTYPE = %q, want de_DE.UTF-8", got["LC_CTYPE"])
+	}
+}
+
 func envMap(env []string) map[string]string {
 	m := make(map[string]string, len(env))
 	for _, entry := range env {
