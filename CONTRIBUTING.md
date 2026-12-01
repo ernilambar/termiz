@@ -94,7 +94,8 @@ and prompt navigation sit in `src/lib/keys/`, `src/lib/terminal/`,
 use vitest (`pnpm test`).
 Build metadata lives in `wails.json` (`outputfilename`, `info.productName`,
 `info.productVersion`), and the macOS bundle templates live in
-`build/darwin/`.
+`build/darwin/`. User documentation lives in `docs/`: `install.md`, `usage.md`
+and `config.md`.
 
 The color corpus in `internal/themes/themes.gen.json` is generated, not hand
 edited: `./scripts/themes.sh` fetches a pinned commit of
