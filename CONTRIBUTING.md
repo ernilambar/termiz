@@ -29,8 +29,8 @@ wails dev                    # Vite dev server + live-reload app
 ```
 
 `dev.sh` replaces the installed app and kills the running copy, losing its
-session. `bundle.sh` writes `dist/termiz.app`,
-`dist/termiz-macos-arm64.zip` and `dist/SHA256SUMS`.
+session. `bundle.sh` writes `dist/Termiz.app`,
+`dist/Termiz-macos-arm64.zip` and `dist/SHA256SUMS`.
 
 ## Code layout
 

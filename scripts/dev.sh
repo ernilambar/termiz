@@ -56,8 +56,10 @@ if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" != "1" ]; then
 fi
 
 binary_name="$(plutil -extract outputfilename raw wails.json)"
-if [ -z "$binary_name" ]; then
-    printf 'error: wails.json is missing outputfilename\n' >&2
+# The installed bundle carries the display name, matching bundle.sh.
+product_name="$(plutil -extract info.productName raw wails.json)"
+if [ -z "$binary_name" ] || [ -z "$product_name" ]; then
+    printf 'error: wails.json is missing outputfilename or info.productName\n' >&2
     exit 1
 fi
 
@@ -83,11 +85,12 @@ app="$root/build/bin/$binary_name.app"
 printf '==> macOS 15 minimum\n'
 "$root/scripts/min-macos.sh" "$app"
 
-dest="/Applications/$binary_name.app"
+dest="/Applications/$product_name.app"
 lsregister="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
-if pkill -f "$dest/Contents/MacOS/"; then
-    while pgrep -f "$dest/Contents/MacOS/" >/dev/null; do
+# -i also matches a copy installed under the old lowercase bundle name.
+if pkill -if "$dest/Contents/MacOS/"; then
+    while pgrep -if "$dest/Contents/MacOS/" >/dev/null; do
         sleep 0.1
     done
 fi

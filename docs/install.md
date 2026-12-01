@@ -15,7 +15,7 @@ zip and requires macOS 15 on Apple silicon.
 
 ## From a release
 
-Download `termiz-macos-arm64.zip` and `SHA256SUMS` from the
+Download `Termiz-macos-arm64.zip` and `SHA256SUMS` from the
 [latest release](https://github.com/ernilambar/termiz/releases/latest).
 
 Verify the archive before opening it:
@@ -30,11 +30,11 @@ files. It must print `OK`.
 Unzip and move the app into `/Applications`:
 
 ```sh
-unzip termiz-macos-arm64.zip
-mv termiz.app /Applications/
+unzip Termiz-macos-arm64.zip
+mv Termiz.app /Applications/
 ```
 
-Or double-click the zip in Finder and drag `termiz.app` onto Applications.
+Or double-click the zip in Finder and drag `Termiz.app` onto Applications.
 
 ### First launch and Gatekeeper
 
@@ -42,7 +42,7 @@ The released bundle is ad-hoc signed and not notarized. macOS therefore blocks
 the first launch with a "cannot be opened because the developer cannot be
 verified" warning.
 
-- Right-click `termiz.app` in Finder and choose **Open**, then confirm. This is
+- Right-click `Termiz.app` in Finder and choose **Open**, then confirm. This is
   enough once per installation.
 - Or open System Settings → Privacy & Security, scroll down, and click
   **Open Anyway** for Termiz.
@@ -50,7 +50,7 @@ verified" warning.
 Removing the quarantine attribute also works, but skips the prompt entirely:
 
 ```sh
-xattr -d com.apple.quarantine /Applications/termiz.app
+xattr -d com.apple.quarantine /Applications/Termiz.app
 ```
 
 Only do this when the archive checksum above matched.
@@ -64,11 +64,11 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md#setup) for requirements and setup.
 The bundle also answers informational flags when run from a terminal:
 
 ```sh
-/Applications/termiz.app/Contents/MacOS/termiz --help
-/Applications/termiz.app/Contents/MacOS/termiz --version
-/Applications/termiz.app/Contents/MacOS/termiz -h        # same as --help
-/Applications/termiz.app/Contents/MacOS/termiz -V        # same as --version
-/Applications/termiz.app/Contents/MacOS/termiz themes    # theme names, Default first
+/Applications/Termiz.app/Contents/MacOS/termiz --help
+/Applications/Termiz.app/Contents/MacOS/termiz --version
+/Applications/Termiz.app/Contents/MacOS/termiz -h        # same as --help
+/Applications/Termiz.app/Contents/MacOS/termiz -V        # same as --version
+/Applications/Termiz.app/Contents/MacOS/termiz themes    # theme names, Default first
 ```
 
 The words `help`, `version` and `themes` behave the same as the flags. `help`
@@ -77,6 +77,13 @@ arguments opens the terminal window.
 
 ## Uninstall
 
-Quit Termiz, then drag `termiz.app` from Applications to the Trash. The app
-keeps no data outside its bundle: terminal sessions exist only in memory and
-are lost when a shell exits or the app quits.
+Quit Termiz, then drag `Termiz.app` from Applications to the Trash. To also
+remove its configuration, saved state and log:
+
+```sh
+rm -rf ~/.config/termiz ~/.local/state/termiz
+rm -f ~/Library/Logs/termiz.log
+```
+
+Terminal sessions exist only in memory and are lost when a shell exits or the
+app quits.

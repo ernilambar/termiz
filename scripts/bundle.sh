@@ -3,7 +3,7 @@
 #
 #   ./scripts/bundle.sh
 #
-# Produces dist/termiz.app, dist/termiz-macos-arm64.zip and dist/SHA256SUMS.
+# Produces dist/Termiz.app, dist/Termiz-macos-arm64.zip and dist/SHA256SUMS.
 # Only darwin/arm64 is supported: no Intel build, no universal binary.
 set -euo pipefail
 
@@ -38,8 +38,11 @@ fi
 # wails.json owns the name and version, so a rename or bump is one file.
 binary_name="$(plutil -extract outputfilename raw wails.json)"
 product_version="$(plutil -extract info.productVersion raw wails.json)"
-if [ -z "$binary_name" ] || [ -z "$product_version" ]; then
-    printf 'error: wails.json is missing outputfilename or info.productVersion\n' >&2
+# The bundle and archive carry the display name; the binary inside stays
+# outputfilename.
+product_name="$(plutil -extract info.productName raw wails.json)"
+if [ -z "$binary_name" ] || [ -z "$product_version" ] || [ -z "$product_name" ]; then
+    printf 'error: wails.json is missing outputfilename, info.productVersion or info.productName\n' >&2
     exit 1
 fi
 
@@ -74,12 +77,12 @@ printf '==> macOS 15 minimum\n'
 printf '==> package\n'
 rm -rf dist
 mkdir -p dist
-ditto "$app" "dist/$binary_name.app"
-zip="dist/$binary_name-macos-arm64.zip"
+ditto "$app" "dist/$product_name.app"
+zip="dist/$product_name-macos-arm64.zip"
 # --norsrc --noextattr keeps AppleDouble ._* entries out of the archive; the
 # signature lives in the Mach-O and CodeResources, not in an xattr.
-ditto -c -k --norsrc --noextattr --keepParent "dist/$binary_name.app" "$zip"
-(cd dist && shasum -a 256 "$binary_name-macos-arm64.zip" >SHA256SUMS)
+ditto -c -k --norsrc --noextattr --keepParent "dist/$product_name.app" "$zip"
+(cd dist && shasum -a 256 "$product_name-macos-arm64.zip" >SHA256SUMS)
 
 printf '\nbundle:  %s (%s)\narchive: %s\ndigest:  %s\n' \
-    "dist/$binary_name.app" "$product_version" "$zip" "$(cat dist/SHA256SUMS)"
+    "dist/$product_name.app" "$product_version" "$zip" "$(cat dist/SHA256SUMS)"
