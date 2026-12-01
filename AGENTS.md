@@ -10,15 +10,8 @@ is supported.
 
 ## Setup
 
-Requirements: Go 1.27.4+, Node 20.19+/22.12+, pnpm 12 (via `corepack enable`),
-the Wails CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`), and
-Xcode Command Line Tools.
-
-```sh
-corepack enable
-go mod download
-(cd frontend && pnpm install)
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md#setup) for requirements and setup
+commands.
 
 ## Commands
 

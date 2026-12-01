@@ -57,9 +57,7 @@ Only do this when the archive checksum above matched.
 
 ## From source
 
-Building requires Go, Node.js, pnpm, the Wails CLI, and Xcode Command Line
-Tools. See [CONTRIBUTING.md](../CONTRIBUTING.md#install) for the full
-requirements and setup.
+See [CONTRIBUTING.md](../CONTRIBUTING.md#setup) for requirements and setup.
 
 ## Command line
 
