@@ -29,7 +29,15 @@
         jumpToPreviousPrompt,
         selectLastOutput,
     } from './terminal/prompt';
-    import {cursorStyle, fontFamily, scrollback, terminalOptions, terminalTheme} from './terminal/options';
+    import {
+        cursorInactiveStyle,
+        cursorStyle,
+        fontFamily,
+        fontWeight,
+        scrollback,
+        terminalOptions,
+        terminalTheme,
+    } from './terminal/options';
     import {type Progress, registerProtocols, type ProtocolHandle} from './terminal/protocols';
     import FailureBox from './terminal/FailureBox.svelte';
 
@@ -93,6 +101,9 @@
     let cursorShape = $state('default');
     let baseFontSize = 14;
     let zoom = 1;
+    let bellMode: 'none' | 'visual' | 'notification' = 'none';
+    let bellNonce = $state(0);
+    let copyOnSelect = false;
 
     const indexes = $derived(indexBindings(settings?.bindings));
 
@@ -503,13 +514,32 @@
 
     // ---- settings --------------------------------------------------------
 
+    // The DOM renderer shapes each row as text, so the font's own ligature
+    // features do the work; explicit settings make the config authoritative
+    // in both directions.
+    const ligaturesOn = '"calt" on, "liga" on';
+    const ligaturesOff = '"calt" off, "liga" off, "dlig" off';
+
+    function applyLigatures(target: Terminal, enabled: boolean) {
+        if (target.element) {
+            target.element.style.fontFeatureSettings = enabled ? ligaturesOn : ligaturesOff;
+        }
+    }
+
     function applySettings(target: Terminal, current: app.TerminalSettings, keys: string[] | null) {
         const fontChanged = wantsPrefix(keys, 'font.');
         if (fontChanged) {
             target.options.fontFamily = fontFamily(current.fontFamily);
+            target.options.fontWeight = fontWeight(current.fontWeight, 'normal');
+            target.options.fontWeightBold = fontWeight(current.fontBoldWeight, 'bold');
+            target.options.letterSpacing = current.letterSpacing;
             target.options.lineHeight = current.lineHeight;
             baseFontSize = current.fontSize;
             applyFontSize();
+        }
+
+        if (wants(keys, 'font.ligatures')) {
+            applyLigatures(target, current.ligatures);
         }
 
         if (wants(keys, 'terminal.scrollback_rows')) {
@@ -519,9 +549,31 @@
         if (wantsPrefix(keys, 'terminal.cursor_')) {
             target.options.cursorStyle = cursorStyle(current.cursorStyle);
             target.options.cursorBlink = current.cursorBlink;
+            target.options.cursorWidth = current.cursorWidth;
+            target.options.cursorInactiveStyle = cursorInactiveStyle(current.cursorInactiveStyle);
             if (current.cursorLock) {
                 target.write(resetCursorStyle);
             }
+        }
+
+        if (wants(keys, 'terminal.option_is_meta')) {
+            target.options.macOptionIsMeta = current.optionIsMeta;
+        }
+
+        if (wants(keys, 'terminal.option_click_forces_selection')) {
+            target.options.macOptionClickForcesSelection = current.optionClickForcesSelection;
+        }
+
+        if (wants(keys, 'terminal.copy_on_select')) {
+            copyOnSelect = current.copyOnSelect;
+        }
+
+        if (wants(keys, 'terminal.right_click_selects_word')) {
+            target.options.rightClickSelectsWord = current.rightClickSelectsWord;
+        }
+
+        if (wants(keys, 'terminal.bell')) {
+            bellMode = current.bell as typeof bellMode;
         }
 
         if (wants(keys, 'theme.name')) {
@@ -537,6 +589,18 @@
         }
         applySettings(term, current, keys);
     });
+
+    function ringBell() {
+        if (bellMode === 'visual') {
+            bellNonce += 1;
+            return;
+        }
+        // A focused window already shows the terminal; notifying there is
+        // noise and spends the shared notification budget.
+        if (bellMode === 'notification' && !document.hasFocus()) {
+            App.Notify('Bell', 'The terminal bell rang.').catch(console.error);
+        }
+    }
 
     // ---- lifecycle -------------------------------------------------------
 
@@ -566,6 +630,31 @@
         const results = search.onDidChangeResults(({resultIndex, resultCount}) => {
             findCount = {index: resultIndex, total: resultCount};
         });
+
+        const bell = term.onBell(ringBell);
+
+        // A drag starts inside the terminal but may end anywhere, so the
+        // release is caught on the document, as xterm itself does.
+        const element = term.element;
+        let selecting = false;
+        const startSelection = (event: MouseEvent) => {
+            selecting = event.button === 0;
+        };
+        const copySelection = (event: MouseEvent) => {
+            if (!selecting || event.button !== 0) {
+                return;
+            }
+            selecting = false;
+            if (!copyOnSelect || copy) {
+                return;
+            }
+            const selection = term?.getSelection();
+            if (selection) {
+                ClipboardSetText(selection).catch(console.error);
+            }
+        };
+        element?.addEventListener('mousedown', startSelection, true);
+        document.addEventListener('mouseup', copySelection);
 
         const output = (payload: unknown) => {
             if (typeof payload !== 'string') {
@@ -661,6 +750,9 @@
             title.dispose();
             workingDir.dispose();
             results.dispose();
+            bell.dispose();
+            element?.removeEventListener('mousedown', startSelection, true);
+            document.removeEventListener('mouseup', copySelection);
             protocols?.dispose();
             protocols = undefined;
             progress = null;
@@ -697,6 +789,11 @@
         </div>
     {/if}
     <div class="terminal" bind:this={host} style:cursor={cursorShape}></div>
+    {#if bellNonce > 0}
+        {#key bellNonce}
+            <div class="bell-flash" aria-hidden="true"></div>
+        {/key}
+    {/if}
     {#if copy}
         <CopyBar
             bind:this={copyBar}
@@ -745,6 +842,25 @@
 
     .terminal {
         height: 100%;
+    }
+
+    .bell-flash {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background: rgba(128, 128, 128, 0.18);
+        animation: bell-flash 180ms ease-out forwards;
+    }
+
+    @keyframes bell-flash {
+        from {
+            opacity: 0.9;
+        }
+
+        to {
+            opacity: 0;
+        }
     }
 
     .progress {

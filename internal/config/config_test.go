@@ -31,6 +31,9 @@ func TestDefaultMatchesDocumentedValues(t *testing.T) {
 	if got.Font.Family != "Menlo" || got.Font.Size != 12 || got.Font.LineHeight != 1.0 {
 		t.Errorf("font = %+v, want Menlo 12 at 1.0", got.Font)
 	}
+	if got.Font.Weight != 400 || got.Font.BoldWeight != 700 || got.Font.LetterSpacing != 0 || !got.Font.Ligatures {
+		t.Errorf("font rendering defaults = %+v, want 400/700, spacing 0, ligatures on", got.Font)
+	}
 	if got.Theme.Name != "" {
 		t.Errorf("theme.name = %q, want the empty default", got.Theme.Name)
 	}
@@ -39,6 +42,18 @@ func TestDefaultMatchesDocumentedValues(t *testing.T) {
 	}
 	if got.Terminal.CursorStyle != "block" || !got.Terminal.CursorBlink || got.Terminal.CursorLock {
 		t.Errorf("cursor defaults = %+v, want block, blinking, unlocked", got.Terminal)
+	}
+	if got.Terminal.CursorWidth != 1 || got.Terminal.CursorInactiveStyle != "outline" {
+		t.Errorf("cursor rendering defaults = %+v, want width 1 and outline", got.Terminal)
+	}
+	if got.Terminal.OptionIsMeta || !got.Terminal.OptionClickForcesSelection {
+		t.Errorf("Option defaults = %+v, want compose characters and Option-drag selection", got.Terminal)
+	}
+	if got.Terminal.CopyOnSelect || !got.Terminal.RightClickSelectsWord {
+		t.Errorf("selection defaults = %+v, want copy-on-select off and right-click word on", got.Terminal)
+	}
+	if got.Terminal.Bell != "none" {
+		t.Errorf("bell = %q, want none", got.Terminal.Bell)
 	}
 	if got.Terminal.AllowOSC52 || got.Terminal.DownloadDir != "" {
 		t.Errorf("terminal security defaults = %+v, want clipboard and downloads off", got.Terminal)
@@ -120,6 +135,10 @@ padding = 12
 family = "JetBrainsMono Nerd Font Mono"
 size = 14
 line_height = 1.2
+weight = "bold"
+bold_weight = 800
+letter_spacing = 2
+ligatures = false
 
 [theme]
 name = "solarized darcula"
@@ -129,6 +148,13 @@ scrollback_rows = -1
 cursor_style = "Underline"
 cursor_blink = false
 cursor_lock = true
+cursor_width = 3
+cursor_inactive_style = "bar"
+option_is_meta = true
+option_click_forces_selection = false
+copy_on_select = true
+right_click_selects_word = false
+bell = "visual"
 shell = "~/bin/zsh"
 dir = "~/Code"
 allow_osc52 = true
@@ -159,6 +185,9 @@ jump-failure = "none"
 	if cfg.Font.Family != "JetBrainsMono Nerd Font Mono" || cfg.Font.Size != 14 || cfg.Font.LineHeight != 1.2 {
 		t.Errorf("font = %+v", cfg.Font)
 	}
+	if cfg.Font.Weight != 700 || cfg.Font.BoldWeight != 800 || cfg.Font.LetterSpacing != 2 || cfg.Font.Ligatures {
+		t.Errorf("font rendering = %+v", cfg.Font)
+	}
 	if cfg.Theme.Name != "Solarized Darcula" {
 		t.Errorf("theme = %q, want the canonical %q", cfg.Theme.Name, "Solarized Darcula")
 	}
@@ -167,6 +196,18 @@ jump-failure = "none"
 	}
 	if cfg.Terminal.CursorStyle != "underline" || cfg.Terminal.CursorBlink || !cfg.Terminal.CursorLock {
 		t.Errorf("cursor = %+v", cfg.Terminal)
+	}
+	if cfg.Terminal.CursorWidth != 3 || cfg.Terminal.CursorInactiveStyle != "bar" {
+		t.Errorf("cursor rendering = %+v", cfg.Terminal)
+	}
+	if !cfg.Terminal.OptionIsMeta || cfg.Terminal.OptionClickForcesSelection {
+		t.Errorf("Option settings = %+v", cfg.Terminal)
+	}
+	if !cfg.Terminal.CopyOnSelect || cfg.Terminal.RightClickSelectsWord {
+		t.Errorf("selection settings = %+v", cfg.Terminal)
+	}
+	if cfg.Terminal.Bell != "visual" {
+		t.Errorf("bell = %q, want visual", cfg.Terminal.Bell)
 	}
 	if want := filepath.Join(dir, "bin", "zsh"); cfg.Terminal.Shell != want {
 		t.Errorf("shell = %q, want %q", cfg.Terminal.Shell, want)
@@ -208,7 +249,7 @@ func TestLoadWarnsAboutUnknownKeysAndKeepsKnownOnes(t *testing.T) {
 unknown = 1
 [font]
 family = "Menlo"
-weight = 600
+stretch = 600
 [shell]
 program = "zsh"
 `)
@@ -223,7 +264,7 @@ program = "zsh"
 
 	got := warningKeys(warnings)
 	sort.Strings(got)
-	want := []string{"font.weight", "shell", "unknown"}
+	want := []string{"font.stretch", "shell", "unknown"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("warning keys = %v, want %v", got, want)
 	}
@@ -275,8 +316,14 @@ padding = 128
 [font]
 size = 4
 line_height = 2.5
+weight = 1000
+bold_weight = "heavy"
+letter_spacing = 99
 [terminal]
 cursor_style = "beam"
+cursor_width = 0
+cursor_inactive_style = "beam"
+bell = "loud"
 theme = "ignored"
 `)
 
@@ -290,14 +337,26 @@ theme = "ignored"
 	if cfg.Terminal.CursorStyle != "block" {
 		t.Errorf("cursor style = %q, want block", cfg.Terminal.CursorStyle)
 	}
+	if cfg.Font.Weight != 400 || cfg.Font.BoldWeight != 700 || cfg.Font.LetterSpacing != 0 {
+		t.Errorf("bad font rendering values were applied: %+v", cfg.Font)
+	}
+	if cfg.Terminal.CursorWidth != 1 || cfg.Terminal.CursorInactiveStyle != "outline" || cfg.Terminal.Bell != "none" {
+		t.Errorf("bad terminal rendering values were applied: %+v", cfg.Terminal)
+	}
 
 	byKey := warningsByKey(warnings)
 	for key, want := range map[string]string{
-		"window.padding":        "outside 0-64",
-		"font.size":             "outside 6-72",
-		"font.line_height":      "outside 1-2",
-		"terminal.cursor_style": `unknown style "beam"`,
-		"terminal.theme":        "unknown key",
+		"window.padding":                 "outside 0-64",
+		"font.size":                      "outside 6-72",
+		"font.line_height":               "outside 1-2",
+		"font.weight":                    "outside 100-900",
+		"font.bold_weight":               "expected a weight 100-900 or normal/bold",
+		"font.letter_spacing":            "outside -5-10",
+		"terminal.cursor_style":          `unknown style "beam"`,
+		"terminal.cursor_width":          "outside 1-10",
+		"terminal.cursor_inactive_style": `unknown value "beam"`,
+		"terminal.bell":                  `unknown value "loud"`,
+		"terminal.theme":                 "unknown key",
 	} {
 		if !strings.Contains(byKey[key], want) {
 			t.Errorf("warning for %s = %q, want it to contain %q", key, byKey[key], want)

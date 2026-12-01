@@ -28,12 +28,21 @@ const (
 	// maxIncludeDepth caps how many config_file hops a load follows.
 	maxIncludeDepth = 10
 
-	minFontSize   = 6
-	maxFontSize   = 72
-	minLineHeight = 1.0
-	maxLineHeight = 2.0
-	maxPadding    = 64
-	maxDimension  = 1 << 15
+	minFontSize      = 6
+	maxFontSize      = 72
+	minLineHeight    = 1.0
+	maxLineHeight    = 2.0
+	minLetterSpacing = -5
+	maxLetterSpacing = 10
+	minCursorWidth   = 1
+	maxCursorWidth   = 10
+	maxPadding       = 64
+	maxDimension     = 1 << 15
+)
+
+var (
+	inactiveCursorStyles = []string{"outline", "block", "bar", "underline", "none"}
+	bellModes            = []string{"none", "visual", "notification"}
 )
 
 // Config is the resolved configuration.
@@ -62,9 +71,13 @@ type Window struct {
 
 // Font holds the text rendering keys.
 type Font struct {
-	Family     string  `toml:"family"`
-	Size       int     `toml:"size"`
-	LineHeight float64 `toml:"line_height"`
+	Family        string  `toml:"family"`
+	Size          int     `toml:"size"`
+	LineHeight    float64 `toml:"line_height"`
+	Weight        int     `toml:"weight"`
+	BoldWeight    int     `toml:"bold_weight"`
+	LetterSpacing int     `toml:"letter_spacing"`
+	Ligatures     bool    `toml:"ligatures"`
 }
 
 // Theme holds the color theme key.
@@ -74,14 +87,21 @@ type Theme struct {
 
 // Terminal holds the shell and terminal behaviour keys.
 type Terminal struct {
-	ScrollbackRows int    `toml:"scrollback_rows"`
-	CursorStyle    string `toml:"cursor_style"`
-	CursorBlink    bool   `toml:"cursor_blink"`
-	CursorLock     bool   `toml:"cursor_lock"`
-	Shell          string `toml:"shell"`
-	Dir            string `toml:"dir"`
-	AllowOSC52     bool   `toml:"allow_osc52"`
-	DownloadDir    string `toml:"download_dir"`
+	ScrollbackRows             int    `toml:"scrollback_rows"`
+	CursorStyle                string `toml:"cursor_style"`
+	CursorBlink                bool   `toml:"cursor_blink"`
+	CursorLock                 bool   `toml:"cursor_lock"`
+	CursorWidth                int    `toml:"cursor_width"`
+	CursorInactiveStyle        string `toml:"cursor_inactive_style"`
+	OptionIsMeta               bool   `toml:"option_is_meta"`
+	OptionClickForcesSelection bool   `toml:"option_click_forces_selection"`
+	CopyOnSelect               bool   `toml:"copy_on_select"`
+	RightClickSelectsWord      bool   `toml:"right_click_selects_word"`
+	Bell                       string `toml:"bell"`
+	Shell                      string `toml:"shell"`
+	Dir                        string `toml:"dir"`
+	AllowOSC52                 bool   `toml:"allow_osc52"`
+	DownloadDir                string `toml:"download_dir"`
 }
 
 // Warning reports a setting that was ignored, replaced or left at its default.
@@ -101,9 +121,11 @@ func (w Warning) String() string {
 }
 
 // Default returns the documented defaults: maximize on, 1000x640 with a
-// 400x240 minimum, 8px padding, Menlo 12 at 1.0 line height, the default
-// theme, 10000 scrollback rows, a blinking block cursor, and clipboard
-// writes and downloads off.
+// 400x240 minimum, 8px padding, Menlo 12 at 1.0 line height, normal and bold
+// weights at 400/700, ligatures on, the default theme, 10000 scrollback rows,
+// a blinking block cursor, Option-drag selection and right-click word
+// selection on, copy-on-select off, a silent bell, and clipboard writes and
+// downloads off.
 func Default() Config {
 	return Config{
 		Window: Window{
@@ -116,15 +138,26 @@ func Default() Config {
 			Padding:       8,
 		},
 		Font: Font{
-			Family:     "Menlo",
-			Size:       12,
-			LineHeight: 1.0,
+			Family:        "Menlo",
+			Size:          12,
+			LineHeight:    1.0,
+			Weight:        400,
+			BoldWeight:    700,
+			LetterSpacing: 0,
+			Ligatures:     true,
 		},
 		Terminal: Terminal{
-			ScrollbackRows: 10000,
-			CursorStyle:    "block",
-			CursorBlink:    true,
-			CursorLock:     false,
+			ScrollbackRows:             10000,
+			CursorStyle:                "block",
+			CursorBlink:                true,
+			CursorLock:                 false,
+			CursorWidth:                1,
+			CursorInactiveStyle:        "outline",
+			OptionIsMeta:               false,
+			OptionClickForcesSelection: true,
+			CopyOnSelect:               false,
+			RightClickSelectsWord:      true,
+			Bell:                       "none",
 		},
 		Keybindings: map[string]string{},
 		Bindings:    keys.DefaultBindings(),
@@ -282,9 +315,14 @@ func mergeTree(base, overlay map[string]any) map[string]any {
 var (
 	topLevelKeys = set("config_file", "window", "font", "theme", "terminal", "keybindings")
 	windowKeys   = set("maximize", "confirm_on_quit", "width", "height", "min_width", "min_height", "padding")
-	fontKeys     = set("family", "size", "line_height")
+	fontKeys     = set("family", "size", "line_height", "weight", "bold_weight", "letter_spacing", "ligatures")
 	themeKeys    = set("name")
-	terminalKeys = set("scrollback_rows", "cursor_style", "cursor_blink", "cursor_lock", "shell", "dir", "allow_osc52", "download_dir")
+	terminalKeys = set(
+		"scrollback_rows", "cursor_style", "cursor_blink", "cursor_lock",
+		"cursor_width", "cursor_inactive_style", "option_is_meta",
+		"option_click_forces_selection", "copy_on_select", "right_click_selects_word",
+		"bell", "shell", "dir", "allow_osc52", "download_dir",
+	)
 )
 
 func set(keys ...string) map[string]bool {
@@ -354,6 +392,10 @@ func apply(tree map[string]any, cfg *Config) []Warning {
 		}
 		intKey(font, "size", "font.size", &cfg.Font.Size, minFontSize, maxFontSize, &warnings)
 		floatKey(font, "line_height", "font.line_height", &cfg.Font.LineHeight, minLineHeight, maxLineHeight, &warnings)
+		fontWeightKey(font, "weight", "font.weight", &cfg.Font.Weight, &warnings)
+		fontWeightKey(font, "bold_weight", "font.bold_weight", &cfg.Font.BoldWeight, &warnings)
+		intKey(font, "letter_spacing", "font.letter_spacing", &cfg.Font.LetterSpacing, minLetterSpacing, maxLetterSpacing, &warnings)
+		boolKey(font, "ligatures", "font.ligatures", &cfg.Font.Ligatures, &warnings)
 	}
 
 	if theme, ok := tableValue(tree, "theme", &warnings); ok {
@@ -379,8 +421,15 @@ func apply(tree map[string]any, cfg *Config) []Warning {
 		intKey(terminal, "scrollback_rows", "terminal.scrollback_rows", &cfg.Terminal.ScrollbackRows, math.MinInt, math.MaxInt, &warnings)
 		boolKey(terminal, "cursor_blink", "terminal.cursor_blink", &cfg.Terminal.CursorBlink, &warnings)
 		boolKey(terminal, "cursor_lock", "terminal.cursor_lock", &cfg.Terminal.CursorLock, &warnings)
+		boolKey(terminal, "option_is_meta", "terminal.option_is_meta", &cfg.Terminal.OptionIsMeta, &warnings)
+		boolKey(terminal, "option_click_forces_selection", "terminal.option_click_forces_selection", &cfg.Terminal.OptionClickForcesSelection, &warnings)
+		boolKey(terminal, "copy_on_select", "terminal.copy_on_select", &cfg.Terminal.CopyOnSelect, &warnings)
+		boolKey(terminal, "right_click_selects_word", "terminal.right_click_selects_word", &cfg.Terminal.RightClickSelectsWord, &warnings)
 		boolKey(terminal, "allow_osc52", "terminal.allow_osc52", &cfg.Terminal.AllowOSC52, &warnings)
 		cursorStyleKey(terminal, "cursor_style", &cfg.Terminal.CursorStyle, &warnings)
+		intKey(terminal, "cursor_width", "terminal.cursor_width", &cfg.Terminal.CursorWidth, minCursorWidth, maxCursorWidth, &warnings)
+		choiceKey(terminal, "cursor_inactive_style", "terminal.cursor_inactive_style", &cfg.Terminal.CursorInactiveStyle, inactiveCursorStyles, &warnings)
+		choiceKey(terminal, "bell", "terminal.bell", &cfg.Terminal.Bell, bellModes, &warnings)
 		shellKey(terminal, "shell", &cfg.Terminal.Shell, &warnings)
 		dirKey(terminal, "dir", &cfg.Terminal.Dir, &warnings)
 		pathKey(terminal, "download_dir", "terminal.download_dir", &cfg.Terminal.DownloadDir, &warnings)
@@ -500,6 +549,67 @@ func cursorStyleKey(table map[string]any, key string, dst *string, warnings *[]W
 			Message: fmt.Sprintf("unknown style %q; using %q", value, *dst),
 		})
 	}
+}
+
+// fontWeightKey accepts a weight number or the names normal and bold.
+func fontWeightKey(table map[string]any, key, path string, dst *int, warnings *[]Warning) {
+	raw, ok := table[key]
+	if !ok {
+		return
+	}
+
+	if value, ok := asInt(raw); ok {
+		if value < 100 || value > 900 {
+			*warnings = append(*warnings, Warning{
+				Key:     path,
+				Message: fmt.Sprintf("%d is outside 100-900; using %d", value, *dst),
+			})
+			return
+		}
+		*dst = value
+		return
+	}
+
+	if value, ok := raw.(string); ok {
+		switch strings.ToLower(strings.TrimSpace(value)) {
+		case "normal":
+			*dst = 400
+		case "bold":
+			*dst = 700
+		default:
+			weight, err := strconv.Atoi(strings.TrimSpace(value))
+			if err == nil && weight >= 100 && weight <= 900 {
+				*dst = weight
+				return
+			}
+			*warnings = append(*warnings, Warning{
+				Key:     path,
+				Message: fmt.Sprintf("expected a weight 100-900 or normal/bold, got %q; using %d", value, *dst),
+			})
+		}
+		return
+	}
+
+	*warnings = append(*warnings, wrongType(path, raw, "an integer or weight name", strconv.Itoa(*dst)))
+}
+
+// choiceKey accepts one of choices, case-insensitively.
+func choiceKey(table map[string]any, key, path string, dst *string, choices []string, warnings *[]Warning) {
+	var value string
+	if !stringKey(table, key, path, &value, warnings) {
+		return
+	}
+	normalized := strings.ToLower(strings.TrimSpace(value))
+	for _, choice := range choices {
+		if normalized == choice {
+			*dst = choice
+			return
+		}
+	}
+	*warnings = append(*warnings, Warning{
+		Key:     path,
+		Message: fmt.Sprintf("unknown value %q; using %q", value, *dst),
+	})
 }
 
 // shellKey expands $VAR and ~ but leaves a bare command name alone so PATH

@@ -72,18 +72,41 @@ func TestTerminalSettingsIncludeThemeAndFont(t *testing.T) {
 	settings.Font.Family = "Menlo"
 	settings.Font.Size = 14
 	settings.Font.LineHeight = 1.4
+	settings.Font.Weight = 500
+	settings.Font.BoldWeight = 800
+	settings.Font.LetterSpacing = 2
+	settings.Font.Ligatures = true
 	settings.Terminal.ScrollbackRows = -1
 	settings.Terminal.CursorStyle = "bar"
 	settings.Terminal.CursorBlink = false
 	settings.Terminal.CursorLock = true
+	settings.Terminal.CursorWidth = 3
+	settings.Terminal.CursorInactiveStyle = "underline"
+	settings.Terminal.OptionIsMeta = true
+	settings.Terminal.OptionClickForcesSelection = false
+	settings.Terminal.CopyOnSelect = true
+	settings.Terminal.RightClickSelectsWord = false
+	settings.Terminal.Bell = "notification"
 	settings.Theme.Name = "3024 Night"
 
 	view := terminalSettings(settings)
 	if view.Padding != 12 || view.FontFamily != "Menlo" || view.FontSize != 14 || view.LineHeight != 1.4 {
 		t.Errorf("font/padding = %+v", view)
 	}
+	if view.FontWeight != 500 || view.FontBoldWeight != 800 || view.LetterSpacing != 2 || !view.Ligatures {
+		t.Errorf("font rendering = %+v", view)
+	}
 	if view.Scrollback != -1 || view.CursorStyle != "bar" || view.CursorBlink || !view.CursorLock {
 		t.Errorf("terminal = %+v", view)
+	}
+	if view.CursorWidth != 3 || view.CursorInactiveStyle != "underline" {
+		t.Errorf("cursor rendering = %+v", view)
+	}
+	if !view.OptionIsMeta || view.OptionClickForcesSelection || !view.CopyOnSelect || view.RightClickSelectsWord {
+		t.Errorf("input/selection = %+v", view)
+	}
+	if view.Bell != "notification" {
+		t.Errorf("bell = %q, want notification", view.Bell)
 	}
 	if view.Theme.Name != "3024 Night" {
 		t.Errorf("theme = %q", view.Theme.Name)

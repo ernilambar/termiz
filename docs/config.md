@@ -40,11 +40,22 @@ comment header only. An existing file is never modified.
 | `font.family` | `Menlo` | Font family; an unavailable family falls back through Menlo, Monaco, SF Mono, monospace |
 | `font.size` | `12` | Points, 6–72 |
 | `font.line_height` | `1.0` | Row height multiplier, 1.0–2.0 |
+| `font.weight` | `400` | Normal text weight, 100–900 or `normal`/`bold` |
+| `font.bold_weight` | `700` | Bold text weight, 100–900 or `normal`/`bold` |
+| `font.letter_spacing` | `0` | Whole pixels between characters, -5–10 |
+| `font.ligatures` | `true` | Use the font's own ligatures (`calt`, `liga`); needs a ligature font |
 | `theme.name` | `""` (Default) | One of the bundled themes, case-insensitive; `termiz themes` lists them |
 | `terminal.scrollback_rows` | `10000` | `0` = the terminal library default, negative = disabled |
 | `terminal.cursor_style` | `block` | `block`, `underline`, or `bar` |
 | `terminal.cursor_blink` | `true` | A default programs may change |
 | `terminal.cursor_lock` | `false` | Ignore program cursor-shape requests (DECSCUSR) |
+| `terminal.cursor_width` | `1` | Bar cursor width in pixels, 1–10 |
+| `terminal.cursor_inactive_style` | `outline` | Cursor when unfocused: `outline`, `block`, `bar`, `underline`, `none` |
+| `terminal.option_is_meta` | `false` | Option sends Meta instead of composing characters |
+| `terminal.option_click_forces_selection` | `true` | Option-drag selects even when a program tracks the mouse |
+| `terminal.copy_on_select` | `false` | Copy a mouse selection to the clipboard when released |
+| `terminal.right_click_selects_word` | `true` | Right-click selects the word under the pointer |
+| `terminal.bell` | `none` | Bell response: `none`, `visual`, or `notification` |
 | `terminal.shell` | `""` | Program to run; `~`/`$VAR` expand; a bare name is looked up on the login PATH |
 | `terminal.dir` | `""` | Pin the start directory (relative = from home); empty restores the last session's directory |
 | `terminal.allow_osc52` | `false` | Let programs write the clipboard |
@@ -118,8 +129,10 @@ keeps the chord, deterministically.
 
 ⌘⇧, re-reads the whole chain off the main thread and applies only what changed:
 
-- live: font family/size/line height, theme, scrollback, cursor style/blink and
-  lock, padding, quit confirmation, maximize, keybindings;
+- live: font family/size/line height/weight/bold weight/letter spacing and
+  ligatures, theme, scrollback, cursor style/blink/lock/width/inactive style,
+  Option-key and selection behaviour, bell mode, padding, quit confirmation,
+  maximize, keybindings;
 - next launch: window geometry, minimum sizes, `terminal.shell`,
   `terminal.dir`, `terminal.allow_osc52`, `terminal.download_dir`.
 

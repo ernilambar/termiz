@@ -36,14 +36,33 @@ saved directory that no longer exists falls back to home.
 
 ## Display
 
-- `font.family`, `font.size`, `font.line_height` and `theme.name` shape the
-  terminal; ⌘= / ⌘- / ⌘0 zoom the font without changing the config.
+- `font.family`, `font.size`, `font.line_height`, `font.weight`,
+  `font.bold_weight`, `font.letter_spacing`, `font.ligatures` and `theme.name`
+  shape the terminal; ⌘= / ⌘- / ⌘0 zoom the font without changing the config.
+- `terminal.cursor_width` and `terminal.cursor_inactive_style` tune the cursor;
+  `terminal.cursor_style` and `terminal.cursor_blink` set its shape.
 - ⌘⇧, applies font, theme, scrollback, cursor, padding, maximize and
   keybinding changes to the running session. Geometry and shell/download
   settings wait for the next launch.
 - Window chrome and background follow the theme's light/dark character.
 - ⌘F opens the search bar: regex toggle (Ctrl+R by default), match case, match
   count, Enter/Shift+Enter for next/previous, Escape to close.
+
+## Input and selection
+
+- Option-drag selects text even in programs that track the mouse, such as
+  tmux, vim and htop. Set `terminal.option_click_forces_selection = false` to
+  send Option-dragging to the program.
+- `terminal.option_is_meta = true` makes Option act as Meta instead of
+  composing characters such as `å`.
+- Right-click selects the word under the pointer; disable it with
+  `terminal.right_click_selects_word = false`.
+- `terminal.copy_on_select = true` copies a mouse selection when it is
+  released. Copy mode and programmatic selections never trigger it.
+
+The terminal bell is silent by default. Set `terminal.bell = "visual"` for a
+brief screen flash or `"notification"` for a desktop notification; unsolicited
+notification bursts still obey the one-per-second limit.
 
 ## Keybindings
 
@@ -107,6 +126,8 @@ When the shell emits OSC 133 semantic prompts:
 ## Clipboard and downloads (opt-in)
 
 - `terminal.allow_osc52 = true` lets programs write the clipboard (OSC 52).
+- `terminal.copy_on_select = true` copies your own mouse selections; it does
+  not require OSC 52 and never runs without a mouse release.
 - `terminal.download_dir = "/path"` lets OSC 1337 file transfers save there.
   The directory is created on first use; files are mode 0600 and never
   overwrite an existing name.

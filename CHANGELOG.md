@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 - 2026-12-01
+
+- Added: font weight, bold weight, letter spacing, and ligature settings.
+- Added: cursor width and unfocused cursor style settings.
+- Added: Option-as-Meta, Option-drag selection, copy-on-select, and right-click word selection.
+- Added: visual and notification bell modes.
+- Fixed: stray scrollbar and black background from the unused xterm viewport.
+
 ## 0.1.0 - 2026-12-01
 
 - Added: single-window terminal with a real login shell, session restore, and theme-aware window chrome.

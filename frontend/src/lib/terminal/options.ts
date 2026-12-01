@@ -1,4 +1,4 @@
-import type {ITerminalOptions, ITheme} from '@xterm/xterm';
+import type {FontWeight, ITerminalOptions, ITheme} from '@xterm/xterm';
 import type {app} from '../../../wailsjs/go/models';
 import {BrowserOpenURL} from '../../../wailsjs/runtime/runtime';
 
@@ -38,6 +38,24 @@ export function cursorStyle(style: string | undefined): 'block' | 'underline' | 
     }
 }
 
+export function cursorInactiveStyle(
+    style: string | undefined,
+): 'outline' | 'block' | 'bar' | 'underline' | 'none' {
+    switch (style) {
+        case 'block':
+        case 'bar':
+        case 'underline':
+        case 'none':
+            return style;
+        default:
+            return 'outline';
+    }
+}
+
+export function fontWeight(value: number | undefined, fallback: FontWeight): FontWeight {
+    return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
 export function terminalTheme(theme: app.ThemeView): ITheme {
     const ansi = theme.ansi ?? [];
     return {
@@ -71,6 +89,13 @@ export function terminalOptions(current: app.TerminalSettings | null): ITerminal
     const options: ITerminalOptions = {
         allowProposedApi: true,
         cursorBlink: true,
+        cursorInactiveStyle: 'outline',
+        cursorWidth: 1,
+        fontWeight: 'normal',
+        fontWeightBold: 'bold',
+        letterSpacing: 0,
+        macOptionClickForcesSelection: true,
+        rightClickSelectsWord: true,
         linkHandler: {
             activate: (event, text) => {
                 if (event.metaKey) {
@@ -83,9 +108,17 @@ export function terminalOptions(current: app.TerminalSettings | null): ITerminal
         options.fontFamily = fontFamily(current.fontFamily);
         options.fontSize = current.fontSize;
         options.lineHeight = current.lineHeight;
+        options.fontWeight = fontWeight(current.fontWeight, 'normal');
+        options.fontWeightBold = fontWeight(current.fontBoldWeight, 'bold');
+        options.letterSpacing = current.letterSpacing;
         options.scrollback = scrollback(current.scrollback);
         options.cursorStyle = cursorStyle(current.cursorStyle);
         options.cursorBlink = current.cursorBlink;
+        options.cursorWidth = current.cursorWidth;
+        options.cursorInactiveStyle = cursorInactiveStyle(current.cursorInactiveStyle);
+        options.macOptionIsMeta = current.optionIsMeta;
+        options.macOptionClickForcesSelection = current.optionClickForcesSelection;
+        options.rightClickSelectsWord = current.rightClickSelectsWord;
         options.theme = terminalTheme(current.theme);
     }
     return options;

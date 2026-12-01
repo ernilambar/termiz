@@ -33,10 +33,21 @@ export namespace app {
 	    fontFamily: string;
 	    fontSize: number;
 	    lineHeight: number;
+	    fontWeight: number;
+	    fontBoldWeight: number;
+	    letterSpacing: number;
+	    ligatures: boolean;
 	    scrollback: number;
 	    cursorStyle: string;
 	    cursorBlink: boolean;
 	    cursorLock: boolean;
+	    cursorWidth: number;
+	    cursorInactiveStyle: string;
+	    optionIsMeta: boolean;
+	    optionClickForcesSelection: boolean;
+	    copyOnSelect: boolean;
+	    rightClickSelectsWord: boolean;
+	    bell: string;
 	    theme: ThemeView;
 	    bindings: keys.Bindings;
 	
@@ -50,10 +61,21 @@ export namespace app {
 	        this.fontFamily = source["fontFamily"];
 	        this.fontSize = source["fontSize"];
 	        this.lineHeight = source["lineHeight"];
+	        this.fontWeight = source["fontWeight"];
+	        this.fontBoldWeight = source["fontBoldWeight"];
+	        this.letterSpacing = source["letterSpacing"];
+	        this.ligatures = source["ligatures"];
 	        this.scrollback = source["scrollback"];
 	        this.cursorStyle = source["cursorStyle"];
 	        this.cursorBlink = source["cursorBlink"];
 	        this.cursorLock = source["cursorLock"];
+	        this.cursorWidth = source["cursorWidth"];
+	        this.cursorInactiveStyle = source["cursorInactiveStyle"];
+	        this.optionIsMeta = source["optionIsMeta"];
+	        this.optionClickForcesSelection = source["optionClickForcesSelection"];
+	        this.copyOnSelect = source["copyOnSelect"];
+	        this.rightClickSelectsWord = source["rightClickSelectsWord"];
+	        this.bell = source["bell"];
 	        this.theme = this.convertValues(source["theme"], ThemeView);
 	        this.bindings = this.convertValues(source["bindings"], keys.Bindings);
 	    }

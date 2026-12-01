@@ -32,11 +32,22 @@ var liveKeys = []string{
 	"font.family",
 	"font.size",
 	"font.line_height",
+	"font.weight",
+	"font.bold_weight",
+	"font.letter_spacing",
+	"font.ligatures",
 	"theme.name",
 	"terminal.scrollback_rows",
 	"terminal.cursor_style",
 	"terminal.cursor_blink",
 	"terminal.cursor_lock",
+	"terminal.cursor_width",
+	"terminal.cursor_inactive_style",
+	"terminal.option_is_meta",
+	"terminal.option_click_forces_selection",
+	"terminal.copy_on_select",
+	"terminal.right_click_selects_word",
+	"terminal.bell",
 	"keybindings",
 }
 
@@ -84,6 +95,18 @@ func diffConfig(old, fresh config.Config) reloadChanges {
 	if old.Font.LineHeight != fresh.Font.LineHeight {
 		applied.add("font.line_height")
 	}
+	if old.Font.Weight != fresh.Font.Weight {
+		applied.add("font.weight")
+	}
+	if old.Font.BoldWeight != fresh.Font.BoldWeight {
+		applied.add("font.bold_weight")
+	}
+	if old.Font.LetterSpacing != fresh.Font.LetterSpacing {
+		applied.add("font.letter_spacing")
+	}
+	if old.Font.Ligatures != fresh.Font.Ligatures {
+		applied.add("font.ligatures")
+	}
 	if old.Theme.Name != fresh.Theme.Name {
 		applied.add("theme.name")
 	}
@@ -104,6 +127,27 @@ func diffConfig(old, fresh config.Config) reloadChanges {
 			applied.add("terminal.cursor_style")
 			applied.add("terminal.cursor_blink")
 		}
+	}
+	if old.Terminal.CursorWidth != fresh.Terminal.CursorWidth {
+		applied.add("terminal.cursor_width")
+	}
+	if old.Terminal.CursorInactiveStyle != fresh.Terminal.CursorInactiveStyle {
+		applied.add("terminal.cursor_inactive_style")
+	}
+	if old.Terminal.OptionIsMeta != fresh.Terminal.OptionIsMeta {
+		applied.add("terminal.option_is_meta")
+	}
+	if old.Terminal.OptionClickForcesSelection != fresh.Terminal.OptionClickForcesSelection {
+		applied.add("terminal.option_click_forces_selection")
+	}
+	if old.Terminal.CopyOnSelect != fresh.Terminal.CopyOnSelect {
+		applied.add("terminal.copy_on_select")
+	}
+	if old.Terminal.RightClickSelectsWord != fresh.Terminal.RightClickSelectsWord {
+		applied.add("terminal.right_click_selects_word")
+	}
+	if old.Terminal.Bell != fresh.Terminal.Bell {
+		applied.add("terminal.bell")
 	}
 	if !bindingsEqual(old.Bindings, fresh.Bindings) {
 		applied.add("keybindings")

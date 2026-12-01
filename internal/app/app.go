@@ -66,16 +66,27 @@ func LoadConfig(data []byte) Config {
 // TerminalSettings is the configuration subset the terminal view applies
 // itself.
 type TerminalSettings struct {
-	Padding     int           `json:"padding"`
-	FontFamily  string        `json:"fontFamily"`
-	FontSize    int           `json:"fontSize"`
-	LineHeight  float64       `json:"lineHeight"`
-	Scrollback  int           `json:"scrollback"`
-	CursorStyle string        `json:"cursorStyle"`
-	CursorBlink bool          `json:"cursorBlink"`
-	CursorLock  bool          `json:"cursorLock"`
-	Theme       ThemeView     `json:"theme"`
-	Bindings    keys.Bindings `json:"bindings"`
+	Padding                    int           `json:"padding"`
+	FontFamily                 string        `json:"fontFamily"`
+	FontSize                   int           `json:"fontSize"`
+	LineHeight                 float64       `json:"lineHeight"`
+	FontWeight                 int           `json:"fontWeight"`
+	FontBoldWeight             int           `json:"fontBoldWeight"`
+	LetterSpacing              int           `json:"letterSpacing"`
+	Ligatures                  bool          `json:"ligatures"`
+	Scrollback                 int           `json:"scrollback"`
+	CursorStyle                string        `json:"cursorStyle"`
+	CursorBlink                bool          `json:"cursorBlink"`
+	CursorLock                 bool          `json:"cursorLock"`
+	CursorWidth                int           `json:"cursorWidth"`
+	CursorInactiveStyle        string        `json:"cursorInactiveStyle"`
+	OptionIsMeta               bool          `json:"optionIsMeta"`
+	OptionClickForcesSelection bool          `json:"optionClickForcesSelection"`
+	CopyOnSelect               bool          `json:"copyOnSelect"`
+	RightClickSelectsWord      bool          `json:"rightClickSelectsWord"`
+	Bell                       string        `json:"bell"`
+	Theme                      ThemeView     `json:"theme"`
+	Bindings                   keys.Bindings `json:"bindings"`
 }
 
 // ThemeView is a resolved color theme for the terminal view.
@@ -156,16 +167,27 @@ func (a *App) TerminalSettings() TerminalSettings {
 
 func terminalSettings(settings config.Config) TerminalSettings {
 	return TerminalSettings{
-		Padding:     settings.Window.Padding,
-		FontFamily:  settings.Font.Family,
-		FontSize:    settings.Font.Size,
-		LineHeight:  settings.Font.LineHeight,
-		Scrollback:  settings.Terminal.ScrollbackRows,
-		CursorStyle: settings.Terminal.CursorStyle,
-		CursorBlink: settings.Terminal.CursorBlink,
-		CursorLock:  settings.Terminal.CursorLock,
-		Theme:       themeView(settings.Theme.Name),
-		Bindings:    settings.Bindings,
+		Padding:                    settings.Window.Padding,
+		FontFamily:                 settings.Font.Family,
+		FontSize:                   settings.Font.Size,
+		LineHeight:                 settings.Font.LineHeight,
+		FontWeight:                 settings.Font.Weight,
+		FontBoldWeight:             settings.Font.BoldWeight,
+		LetterSpacing:              settings.Font.LetterSpacing,
+		Ligatures:                  settings.Font.Ligatures,
+		Scrollback:                 settings.Terminal.ScrollbackRows,
+		CursorStyle:                settings.Terminal.CursorStyle,
+		CursorBlink:                settings.Terminal.CursorBlink,
+		CursorLock:                 settings.Terminal.CursorLock,
+		CursorWidth:                settings.Terminal.CursorWidth,
+		CursorInactiveStyle:        settings.Terminal.CursorInactiveStyle,
+		OptionIsMeta:               settings.Terminal.OptionIsMeta,
+		OptionClickForcesSelection: settings.Terminal.OptionClickForcesSelection,
+		CopyOnSelect:               settings.Terminal.CopyOnSelect,
+		RightClickSelectsWord:      settings.Terminal.RightClickSelectsWord,
+		Bell:                       settings.Terminal.Bell,
+		Theme:                      themeView(settings.Theme.Name),
+		Bindings:                   settings.Bindings,
 	}
 }
 
