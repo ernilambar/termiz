@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -44,6 +45,9 @@ func TestDefaultMatchesDocumentedValues(t *testing.T) {
 	}
 	if got.Keybindings == nil {
 		t.Error("keybindings is nil, want an empty map")
+	}
+	if got := got.Bindings.Global["copy"]; !slices.Equal(got, []string{"cmd+c", "ctrl+shift+c"}) {
+		t.Errorf("default copy binding = %v, want the shipped chords", got)
 	}
 }
 
@@ -549,6 +553,66 @@ func TestLoadIncludeWrongTypeWarns(t *testing.T) {
 	}
 	if len(warnings) != 1 || !strings.Contains(warnings[0].Message, "expected a string") {
 		t.Fatalf("warnings = %v", warnings)
+	}
+}
+
+func TestLoadResolvesKeybindings(t *testing.T) {
+	path := writeConfig(t, t.TempDir(), "config.toml", `
+[keybindings]
+copy = "Cmd+X"
+"find.next-match" = "Ctrl+N"
+"copy-mode.yank" = "z"
+`)
+
+	cfg, warnings, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(warnings) != 0 {
+		t.Fatalf("warnings = %v, want none", warnings)
+	}
+
+	if got := cfg.Bindings.Global["copy"]; !slices.Equal(got, []string{"cmd+x"}) {
+		t.Errorf("copy = %v, want [cmd+x]", got)
+	}
+	if got := cfg.Bindings.Find["next-match"]; !slices.Equal(got, []string{"ctrl+n"}) {
+		t.Errorf("next-match = %v, want [ctrl+n]", got)
+	}
+	if got := cfg.Bindings.CopyMode["copy-mode.yank"]; !slices.Equal(got, []string{"z"}) {
+		t.Errorf("copy-mode.yank = %v, want [z]", got)
+	}
+}
+
+func TestLoadWarnsUnknownKeybinding(t *testing.T) {
+	path := writeConfig(t, t.TempDir(), "config.toml", "[keybindings]\nyank = \"y\"\n")
+
+	cfg, warnings, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if _, ok := cfg.Bindings.Global["yank"]; ok {
+		t.Error("unknown action was bound")
+	}
+	if len(warnings) != 1 || warnings[0].Key != "keybindings.yank" {
+		t.Fatalf("warnings = %v, want one for keybindings.yank", warnings)
+	}
+	if !strings.Contains(warnings[0].Message, "unknown action") {
+		t.Errorf("warning = %q", warnings[0])
+	}
+}
+
+func TestLoadUnbindsKeybinding(t *testing.T) {
+	path := writeConfig(t, t.TempDir(), "config.toml", "[keybindings]\ncopy = \"none\"\n")
+
+	cfg, warnings, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(warnings) != 0 {
+		t.Fatalf("warnings = %v, want none", warnings)
+	}
+	if _, ok := cfg.Bindings.Global["copy"]; ok {
+		t.Error("copy is still bound after none")
 	}
 }
 

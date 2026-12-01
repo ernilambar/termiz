@@ -20,6 +20,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"termiz/internal/keys"
 	"termiz/internal/themes"
 )
 
@@ -43,6 +44,9 @@ type Config struct {
 	Theme       Theme             `toml:"theme"`
 	Terminal    Terminal          `toml:"terminal"`
 	Keybindings map[string]string `toml:"keybindings"`
+	// Bindings is Keybindings resolved against the action registry; it is not
+	// read from the file.
+	Bindings keys.Bindings `toml:"-"`
 }
 
 // Window holds the window geometry and behaviour keys.
@@ -123,6 +127,7 @@ func Default() Config {
 			CursorLock:     false,
 		},
 		Keybindings: map[string]string{},
+		Bindings:    keys.DefaultBindings(),
 	}
 }
 
@@ -140,7 +145,22 @@ func Load(path string) (Config, []Warning, error) {
 		return cfg, warnings, err
 	}
 
-	return cfg, append(warnings, apply(tree, &cfg)...), nil
+	warnings = append(warnings, apply(tree, &cfg)...)
+	warnings = append(warnings, resolveBindings(&cfg)...)
+	return cfg, warnings, nil
+}
+
+// resolveBindings turns the raw [keybindings] values into the action map the
+// view listens on, converting resolution warnings into configuration warnings.
+func resolveBindings(cfg *Config) []Warning {
+	bindings, warnings := keys.Resolve(cfg.Keybindings)
+	cfg.Bindings = bindings
+
+	out := make([]Warning, 0, len(warnings))
+	for _, warning := range warnings {
+		out = append(out, Warning{Key: warning.Key, Message: warning.Message})
+	}
+	return out
 }
 
 // readChain parses path and, recursively, the file it includes as its base.

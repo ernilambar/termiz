@@ -1,11 +1,15 @@
 <script lang="ts">
-    import {onMount} from 'svelte';
+    import {onMount, tick} from 'svelte';
     import {FitAddon} from '@xterm/addon-fit';
+    import {SearchAddon} from '@xterm/addon-search';
     import {Terminal, type ITerminalOptions, type ITheme} from '@xterm/xterm';
     import '@xterm/xterm/css/xterm.css';
     import {app} from '../../wailsjs/go/models';
     import {ReportWorkingDir, ResizeTerminal, SetWindowTitle, StartTerminal, StopTerminal, WriteTerminal} from '../../wailsjs/go/app/App';
     import {EventsOff, EventsOn} from '../../wailsjs/runtime/runtime';
+    import {chordFromEvent} from './keys/chord';
+    import {indexBindings} from './keys/index';
+    import {type ActionContext, runAction} from './terminal/actions';
 
     const outputEvent = 'terminal:output';
     const exitEvent = 'terminal:exit';
@@ -15,6 +19,9 @@
     // DECSCUSR 0 clears a program's cursor override, so the configured shape
     // applies again when the cursor lock is on.
     const resetCursorStyle = '\x1b[0 q';
+    const minFontSize = 6;
+    const maxFontSize = 72;
+    const zoomStep = 1.1;
 
     let {
         settings = null,
@@ -25,8 +32,19 @@
     } = $props();
 
     let host: HTMLDivElement | undefined = $state();
+    let findInput: HTMLInputElement | undefined = $state();
     let term: Terminal | undefined;
     let fit: FitAddon | undefined;
+    let search: SearchAddon | undefined;
+
+    let findOpen = $state(false);
+    let findTerm = $state('');
+    let findRegex = $state(false);
+
+    let baseFontSize = 14;
+    let zoom = 1;
+
+    const indexes = $derived(indexBindings(settings?.bindings));
 
     function wants(keys: string[] | null, key: string): boolean {
         return keys === null || keys.includes(key);
@@ -101,6 +119,7 @@
             cursorBlink: true,
         };
         if (current) {
+            baseFontSize = current.fontSize;
             options.fontFamily = fontFamily(current.fontFamily);
             options.fontSize = current.fontSize;
             options.lineHeight = current.lineHeight;
@@ -112,14 +131,143 @@
         return options;
     }
 
+    function refit() {
+        if (!term) {
+            return;
+        }
+        fit?.fit();
+        ResizeTerminal(term.cols, term.rows).catch(console.error);
+    }
+
+    function applyFontSize() {
+        if (!term) {
+            return;
+        }
+        const size = Math.min(maxFontSize, Math.max(minFontSize, Math.round(baseFontSize * zoom)));
+        term.options.fontSize = size;
+        refit();
+    }
+
+    function zoomBy(direction: 'in' | 'out' | 'reset') {
+        if (direction === 'reset') {
+            zoom = 1;
+        } else {
+            const factor = direction === 'in' ? zoomStep : 1 / zoomStep;
+            zoom = Math.min(4, Math.max(0.5, zoom * factor));
+        }
+        applyFontSize();
+    }
+
+    function openFind() {
+        findOpen = true;
+        tick().then(() => {
+            findInput?.focus();
+            findInput?.select();
+        });
+    }
+
+    function closeFind() {
+        findOpen = false;
+        search?.clearDecorations();
+        findTerm = '';
+        term?.focus();
+    }
+
+    function nextMatch() {
+        if (!findTerm || !search) {
+            return;
+        }
+        try {
+            search.findNext(findTerm, {regex: findRegex});
+        } catch (error) {
+            console.warn('termiz: find failed', error);
+        }
+    }
+
+    function prevMatch() {
+        if (!findTerm || !search) {
+            return;
+        }
+        try {
+            search.findPrevious(findTerm, {regex: findRegex});
+        } catch (error) {
+            console.warn('termiz: find failed', error);
+        }
+    }
+
+    function toggleRegex() {
+        findRegex = !findRegex;
+        nextMatch();
+    }
+
+    function onFindInput() {
+        if (!findTerm || !search) {
+            search?.clearDecorations();
+            return;
+        }
+        try {
+            search.findNext(findTerm, {regex: findRegex, incremental: true});
+        } catch (error) {
+            console.warn('termiz: find failed', error);
+        }
+    }
+
+    function dispatch(action: string): boolean {
+        if (!term) {
+            return false;
+        }
+        const context: ActionContext = {
+            terminal: term,
+            search,
+            find: {open: findOpen, term: findTerm, regex: findRegex},
+            openFind,
+            toggleRegex,
+            nextMatch,
+            prevMatch,
+            zoom: zoomBy,
+            notImplemented: (name: string) => console.debug(`termiz: ${name} is not implemented yet`),
+        };
+        return runAction(action, context);
+    }
+
+    function lookup(chord: string): string | undefined {
+        // Find bindings only own their chords while the search field has
+        // focus; otherwise Enter belongs to the program.
+        if (findOpen && document.activeElement === findInput) {
+            const findAction = indexes.find.get(chord);
+            if (findAction) {
+                return findAction;
+            }
+        }
+        return indexes.global.get(chord);
+    }
+
+    function onFindKeydown(event: KeyboardEvent) {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeFind();
+            return;
+        }
+        const chord = chordFromEvent(event);
+        if (!chord) {
+            return;
+        }
+        const action = indexes.find.get(chord);
+        if (action) {
+            event.preventDefault();
+            dispatch(action);
+        }
+    }
+
     // applySettings applies only the keys a reload reported (or everything when
     // keys is null), so unrelated runtime state such as a font zoom survives.
     function applySettings(target: Terminal, current: app.TerminalSettings, keys: string[] | null) {
         const fontChanged = wantsPrefix(keys, 'font.');
         if (fontChanged) {
             target.options.fontFamily = fontFamily(current.fontFamily);
-            target.options.fontSize = current.fontSize;
             target.options.lineHeight = current.lineHeight;
+            baseFontSize = current.fontSize;
+            applyFontSize();
         }
 
         if (wants(keys, 'terminal.scrollback_rows')) {
@@ -136,11 +284,6 @@
 
         if (wants(keys, 'theme.name')) {
             target.options.theme = terminalTheme(current.theme);
-        }
-
-        if (fontChanged) {
-            fit?.fit();
-            ResizeTerminal(target.cols, target.rows).catch(console.error);
         }
     }
 
@@ -160,7 +303,9 @@
 
         term = new Terminal(terminalOptions(settings));
         fit = new FitAddon();
+        search = new SearchAddon();
         term.loadAddon(fit);
+        term.loadAddon(search);
 
         term.open(host);
         fit.fit();
@@ -194,6 +339,21 @@
             return true;
         });
 
+        term.attachCustomKeyEventHandler((event) => {
+            if (event.type !== 'keydown') {
+                return true;
+            }
+            const chord = chordFromEvent(event);
+            if (!chord) {
+                return true;
+            }
+            const action = lookup(chord);
+            if (!action) {
+                return true;
+            }
+            return !dispatch(action);
+        });
+
         StartTerminal(term.cols, term.rows).catch((error) => {
             term!.write(`\r\nFailed to start shell: ${String(error)}\r\n`);
         });
@@ -210,15 +370,83 @@
             term!.dispose();
             term = undefined;
             fit = undefined;
+            search = undefined;
             StopTerminal().catch(console.error);
         };
     });
 </script>
 
-<div class="terminal" bind:this={host}></div>
+<div class="terminal-shell">
+    <div class="terminal" bind:this={host}></div>
+    {#if findOpen}
+        <div class="find-bar">
+            <input
+                bind:this={findInput}
+                bind:value={findTerm}
+                oninput={onFindInput}
+                onkeydown={onFindKeydown}
+                placeholder="Find"
+                aria-label="Find in terminal"
+                spellcheck="false"
+            />
+            <button type="button" class:active={findRegex} onclick={toggleRegex} title="Regex (Ctrl+R)">.*</button>
+            <button type="button" onclick={prevMatch} title="Previous match (Shift+Enter)">↑</button>
+            <button type="button" onclick={nextMatch} title="Next match (Enter)">↓</button>
+            <button type="button" onclick={closeFind} title="Close (Esc)">×</button>
+        </div>
+    {/if}
+</div>
 
 <style>
+    .terminal-shell {
+        position: relative;
+        height: 100%;
+    }
+
     .terminal {
         height: 100%;
+    }
+
+    .find-bar {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.25rem 0.35rem;
+        border: 1px solid #444;
+        border-radius: 6px;
+        background: #1f2430;
+        color: #e5e5e5;
+        font: 12px/1.2 Menlo, Monaco, monospace;
+        box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+    }
+
+    .find-bar input {
+        width: 14rem;
+        padding: 0.2rem 0.35rem;
+        border: 1px solid #444;
+        border-radius: 4px;
+        background: #0d1117;
+        color: inherit;
+        font: inherit;
+    }
+
+    .find-bar button {
+        min-width: 1.6rem;
+        padding: 0.15rem 0.3rem;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+    }
+
+    .find-bar button:hover,
+    .find-bar button.active {
+        border-color: #444;
+        background: #2b3240;
     }
 </style>

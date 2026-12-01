@@ -2,11 +2,13 @@ package app
 
 import (
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"termiz/internal/config"
+	"termiz/internal/keys"
 	"termiz/internal/paths"
 )
 
@@ -103,7 +105,7 @@ func diffConfig(old, fresh config.Config) reloadChanges {
 			applied.add("terminal.cursor_blink")
 		}
 	}
-	if !maps.Equal(old.Keybindings, fresh.Keybindings) {
+	if !bindingsEqual(old.Bindings, fresh.Bindings) {
 		applied.add("keybindings")
 	}
 
@@ -204,6 +206,14 @@ func (a *App) applyLiveChanges(settings config.Config, applied []string) {
 			}
 		}
 	}
+}
+
+// bindingsEqual reports whether two resolved keymaps are identical.
+func bindingsEqual(a, b keys.Bindings) bool {
+	return maps.EqualFunc(a.Global, b.Global, slices.Equal) &&
+		maps.EqualFunc(a.Find, b.Find, slices.Equal) &&
+		maps.EqualFunc(a.Failure, b.Failure, slices.Equal) &&
+		maps.EqualFunc(a.CopyMode, b.CopyMode, slices.Equal)
 }
 
 // keySet collects changed keys once, preserving first-seen order.

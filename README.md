@@ -80,6 +80,20 @@ OSC 52 and the download directory need a restart; the reload logs list what
 was applied and what waits for the next launch. With `terminal.cursor_lock` on,
 programs cannot change the cursor shape.
 
+`[keybindings]` rebinds or unbinds the keyboard actions:
+
+```toml
+[keybindings]
+copy = "Cmd+C, Ctrl+Shift+C"
+"find.next-match" = "Cmd+Enter"   # namespaced names must be quoted in TOML
+hints = "none"                     # none/off/empty lets the key reach the program
+```
+
+⌘F opens an in-window search bar (regex toggle, next/previous match), ⌘= / ⌘-
+/ ⌘0 zoom the font, and PageUp/PageDown/Shift+Home/Shift+End scroll. Bindings
+are validated at load and on reload: unknown actions, bad chords and collisions
+are logged and dropped deterministically.
+
 ## Development
 
 ```bash

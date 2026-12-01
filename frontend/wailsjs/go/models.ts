@@ -38,6 +38,7 @@ export namespace app {
 	    cursorBlink: boolean;
 	    cursorLock: boolean;
 	    theme: ThemeView;
+	    bindings: keys.Bindings;
 	
 	    static createFrom(source: any = {}) {
 	        return new TerminalSettings(source);
@@ -54,6 +55,7 @@ export namespace app {
 	        this.cursorBlink = source["cursorBlink"];
 	        this.cursorLock = source["cursorLock"];
 	        this.theme = this.convertValues(source["theme"], ThemeView);
+	        this.bindings = this.convertValues(source["bindings"], keys.Bindings);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -73,6 +75,29 @@ export namespace app {
 		    }
 		    return a;
 		}
+	}
+
+}
+
+export namespace keys {
+	
+	export class Bindings {
+	    global: Record<string, Array<string>>;
+	    find: Record<string, Array<string>>;
+	    failure: Record<string, Array<string>>;
+	    copyMode: Record<string, Array<string>>;
+	
+	    static createFrom(source: any = {}) {
+	        return new Bindings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.global = source["global"];
+	        this.find = source["find"];
+	        this.failure = source["failure"];
+	        this.copyMode = source["copyMode"];
+	    }
 	}
 
 }

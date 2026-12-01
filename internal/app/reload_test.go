@@ -32,7 +32,7 @@ func TestDiffLiveKeys(t *testing.T) {
 		{"scrollback", func(c *config.Config) { c.Terminal.ScrollbackRows = 500 }, "terminal.scrollback_rows"},
 		{"cursor style", func(c *config.Config) { c.Terminal.CursorStyle = "bar" }, "terminal.cursor_style"},
 		{"cursor blink", func(c *config.Config) { c.Terminal.CursorBlink = false }, "terminal.cursor_blink"},
-		{"keybindings", func(c *config.Config) { c.Keybindings["copy"] = "Cmd+C" }, "keybindings"},
+		{"keybindings", func(c *config.Config) { c.Bindings.Global["copy"] = []string{"cmd+x"} }, "keybindings"},
 	}
 
 	for _, c := range cases {
@@ -146,17 +146,17 @@ func TestDiffReportingOrderIsStable(t *testing.T) {
 func TestDiffKeybindings(t *testing.T) {
 	old := config.Default()
 	fresh := config.Default()
-	fresh.Keybindings = map[string]string{"copy": "Cmd+C"}
+	fresh.Bindings.Global["copy"] = []string{"cmd+x"}
 
 	if changes := diffConfig(old, fresh); !slices.Equal(changes.applied, []string{"keybindings"}) {
 		t.Errorf("applied = %v, want keybindings", changes.applied)
 	}
 
-	// Reordering a map is not a change; values are what matter.
-	reordered := config.Default()
-	reordered.Keybindings = map[string]string{"copy": "Cmd+C"}
-	if changes := diffConfig(reordered, fresh); len(changes.applied) != 0 {
-		t.Errorf("applied = %v, want none for equal maps", changes.applied)
+	// Map identity does not matter; only the resolved chords do.
+	other := config.Default()
+	other.Bindings.Global["copy"] = []string{"cmd+x"}
+	if changes := diffConfig(fresh, other); len(changes.applied) != 0 {
+		t.Errorf("applied = %v, want none for equal bindings", changes.applied)
 	}
 }
 

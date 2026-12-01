@@ -88,6 +88,9 @@ func TestTerminalSettingsIncludeThemeAndFont(t *testing.T) {
 	if view.Theme.Name != "3024 Night" {
 		t.Errorf("theme = %q", view.Theme.Name)
 	}
+	if got := view.Bindings.Global["copy"]; len(got) == 0 || got[0] != "cmd+c" {
+		t.Errorf("copy binding = %v, want the shipped default", got)
+	}
 }
 
 func TestLocalDirectory(t *testing.T) {
