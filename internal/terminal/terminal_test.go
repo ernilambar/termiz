@@ -99,6 +99,51 @@ func TestCloseStopsRunningShell(t *testing.T) {
 	}
 }
 
+func TestSessionAliveTracksExit(t *testing.T) {
+	cmd := exec.Command("/bin/sh", "-c", "sleep 30")
+	session, err := start(cmd, 80, 24, nil, nil)
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = session.Close()
+	})
+
+	if !session.Alive() {
+		t.Fatal("Alive = false, want true while the shell runs")
+	}
+
+	if err := session.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	if session.Alive() {
+		t.Error("Alive = true after Close, want false")
+	}
+}
+
+func TestSessionAliveFalseAfterShellExit(t *testing.T) {
+	cmd := exec.Command("/bin/sh", "-c", "printf done")
+	exited := make(chan struct{})
+
+	session, err := start(cmd, 80, 24, nil, func() { close(exited) })
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = session.Close()
+	})
+
+	select {
+	case <-exited:
+	case <-time.After(5 * time.Second):
+		t.Fatal("shell did not report exit")
+	}
+
+	if session.Alive() {
+		t.Error("Alive = true after the shell exited, want false")
+	}
+}
+
 func TestCloseKillsShellThatIgnoresHangup(t *testing.T) {
 	cmd := exec.Command("/bin/sh", "-c", `trap "" HUP; printf ready; sleep 30`)
 	ready := make(chan struct{})

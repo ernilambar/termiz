@@ -7,6 +7,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 
 	"termiz/internal/app"
 	"termiz/internal/cli"
@@ -33,13 +34,21 @@ func main() {
 	defer func() { _ = logger.Close() }()
 
 	settings := loadSettings(product, logger)
-	application := app.NewApp(settings, logger)
+	application := app.NewApp(product, settings, logger)
+
+	startState := options.Normal
+	if settings.Window.Maximize {
+		startState = options.Maximised
+	}
 
 	// Create application with options
 	err := wails.Run(&options.App{
-		Title:  product.Name,
-		Width:  1024,
-		Height: 768,
+		Title:            product.Name,
+		Width:            settings.Window.Width,
+		Height:           settings.Window.Height,
+		MinWidth:         settings.Window.MinWidth,
+		MinHeight:        settings.Window.MinHeight,
+		WindowStartState: startState,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
@@ -47,6 +56,10 @@ func main() {
 		Menu:             app.BuildMenu(product, application),
 		OnStartup:        application.Startup,
 		OnShutdown:       application.Shutdown,
+		OnBeforeClose:    app.BeforeClose(application),
+		Mac: &mac.Options{
+			Appearance: windowAppearance(settings),
+		},
 		Bind: []interface{}{
 			application,
 		},
@@ -68,6 +81,20 @@ func cliOptions(product app.Config) cli.Options {
 		opts.ConfigFile = path
 	}
 	return opts
+}
+
+// windowAppearance picks the macOS chrome that matches the theme: light themes
+// get the standard Aqua window. The Default theme has no background of its own
+// and counts as dark.
+func windowAppearance(settings config.Config) mac.AppearanceType {
+	name := settings.Theme.Name
+	if name == "" {
+		name = themes.DefaultName
+	}
+	if theme, ok := themes.Lookup(name); ok && theme.IsLight() {
+		return mac.NSAppearanceNameAqua
+	}
+	return mac.NSAppearanceNameDarkAqua
 }
 
 // loadSettings reads the configuration chain and logs every warning. A file

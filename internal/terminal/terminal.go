@@ -21,6 +21,7 @@ type Session struct {
 	closeOnce sync.Once
 	mu        sync.Mutex
 	closed    bool
+	exited    bool
 }
 
 // Start launches the user's login shell in a pseudo-terminal of the given
@@ -74,11 +75,20 @@ func (s *Session) read(onOutput func([]byte), onExit func()) {
 	_ = s.cmd.Wait()
 
 	s.mu.Lock()
+	s.exited = true
 	closed := s.closed
 	s.mu.Unlock()
 	if !closed && onExit != nil {
 		onExit()
 	}
+}
+
+// Alive reports whether the shell is still running. It is false once the
+// shell has exited on its own or the session has been closed.
+func (s *Session) Alive() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.exited && !s.closed
 }
 
 // Write sends input to the shell.

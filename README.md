@@ -57,6 +57,13 @@ Configuration is optional. Termiz reads `$XDG_CONFIG_HOME/termiz/config.toml`
 (`~/.config/termiz/config.toml` by default) when it exists and never writes to
 it; a missing file means the defaults.
 
+The window starts maximized unless `window.maximize` is off. ⌘, opens the
+configuration file in `$VISUAL`, then `$EDITOR`, then the system text editor,
+creating it with a comment header on first use; ⌘⇧, re-reads it. ⌘W closes the
+window, ⌘Q quits, and with `window.confirm_on_quit` enabled closing while the
+shell is still running asks first. A shell that exits on its own closes the
+window without a prompt.
+
 ## Development
 
 ```bash

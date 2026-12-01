@@ -74,9 +74,11 @@ frontend; new Go features go in their own package under `internal/`. Shared
 foundations live in `internal/paths` (XDG config/state and the macOS log
 directory), `internal/logging` (the file logger mirrored to stderr),
 `internal/config` (the TOML model, defaults, validation and the `config_file`
-include chain), `internal/cli` (help, version and theme listing) and
-`internal/themes` (the embedded color corpus). The app name and version are
-read from `wails.json` at startup, so its `info.productName` and
+include chain), `internal/cli` (help, version and theme listing),
+`internal/editor` (settings-editor resolution), `internal/dialog` (native
+alerts usable off the main thread), `internal/shellpath` (login shell and PATH
+probes) and `internal/themes` (the embedded color corpus). The app name and
+version are read from `wails.json` at startup, so its `info.productName` and
 `info.productVersion` are the only places to change them. The terminal UI is a
 Svelte 5 + Vite + xterm.js app in `frontend/`; `src/App.svelte` is the root and
 the terminal lives in `src/lib/Terminal.svelte`.

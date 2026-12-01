@@ -6,12 +6,20 @@ export function ResizeTerminal(arg1, arg2) {
   return window['go']['app']['App']['ResizeTerminal'](arg1, arg2);
 }
 
+export function SetWindowTitle(arg1) {
+  return window['go']['app']['App']['SetWindowTitle'](arg1);
+}
+
 export function StartTerminal(arg1, arg2) {
   return window['go']['app']['App']['StartTerminal'](arg1, arg2);
 }
 
 export function StopTerminal() {
   return window['go']['app']['App']['StopTerminal']();
+}
+
+export function TerminalSettings() {
+  return window['go']['app']['App']['TerminalSettings']();
 }
 
 export function WriteTerminal(arg1) {
