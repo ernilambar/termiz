@@ -3,7 +3,7 @@
     import {FitAddon} from '@xterm/addon-fit';
     import {Terminal} from '@xterm/xterm';
     import '@xterm/xterm/css/xterm.css';
-    import {ResizeTerminal, SetWindowTitle, StartTerminal, StopTerminal, WriteTerminal} from '../../wailsjs/go/app/App';
+    import {ReportWorkingDir, ResizeTerminal, SetWindowTitle, StartTerminal, StopTerminal, WriteTerminal} from '../../wailsjs/go/app/App';
     import {EventsOff, EventsOn} from '../../wailsjs/runtime/runtime';
 
     const outputEvent = 'terminal:output';
@@ -58,6 +58,11 @@
             SetWindowTitle(value).catch(console.error);
         });
 
+        const workingDir = term.parser.registerOscHandler(7, (data) => {
+            ReportWorkingDir(data).catch(console.error);
+            return true;
+        });
+
         StartTerminal(term.cols, term.rows).catch((error) => {
             term.write(`\r\nFailed to start shell: ${String(error)}\r\n`);
         });
@@ -67,6 +72,7 @@
         return () => {
             input.dispose();
             title.dispose();
+            workingDir.dispose();
             observer.disconnect();
             EventsOff(outputEvent);
             EventsOff(exitEvent);

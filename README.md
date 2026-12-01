@@ -64,6 +64,14 @@ window, ⌘Q quits, and with `window.confirm_on_quit` enabled closing while the
 shell is still running asks first. A shell that exits on its own closes the
 window without a prompt.
 
+The shell is `terminal.shell`, then `$SHELL`, then the macOS login shell, then
+zsh — never `/bin/sh` — and gets `-l` only when it is a known shell, so
+`~/.zprofile` runs. `TERM_PROGRAM=termiz`, `TERM_PROGRAM_VERSION`, and a
+`COLORFGBG` matching the theme are exported. The last directory the shell was
+in is stored in `$XDG_STATE_HOME/termiz/state.toml` (mode 0600) and restored on
+the next launch unless `terminal.dir` pins one; a deleted directory falls back
+to home.
+
 ## Development
 
 ```bash

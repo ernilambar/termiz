@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -16,7 +19,11 @@ import (
 	"termiz/internal/editor"
 	"termiz/internal/logging"
 	"termiz/internal/paths"
+	"termiz/internal/process"
+	"termiz/internal/shellpath"
+	"termiz/internal/state"
 	"termiz/internal/terminal"
+	"termiz/internal/themes"
 )
 
 const (
@@ -73,12 +80,21 @@ type App struct {
 
 	mu      sync.Mutex
 	session *terminal.Session
+	tracker *state.Tracker
+
+	// statePath is the session state file, empty when it cannot be resolved.
+	statePath string
 }
 
 // NewApp creates a new App application struct. product carries the identity
 // from wails.json and settings the resolved configuration.
 func NewApp(product Config, settings config.Config, logger *logging.Logger) *App {
-	return &App{product: product, settings: settings, logger: logger}
+	statePath, err := paths.StateFile(product.Name)
+	if err != nil {
+		logger.Printf("state: %v", err)
+		statePath = ""
+	}
+	return &App{product: product, settings: settings, logger: logger, statePath: statePath}
 }
 
 // Startup is called when the app starts. The context is saved
@@ -111,19 +127,38 @@ func (a *App) SetWindowTitle(title string) {
 	runtime.WindowSetTitle(a.ctx, title)
 }
 
-// StartTerminal launches a login shell in a pseudo-terminal sized to the
+// StartTerminal launches the resolved shell in a pseudo-terminal sized to the
 // terminal view. Output arrives as base64-encoded chunks on terminal:output
 // and terminal:exit is emitted when the shell exits on its own.
 func (a *App) StartTerminal(cols, rows int) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	settings := a.currentSettings()
 
+	shell, err := shellpath.Resolve(settings.Terminal.Shell)
+	if err != nil {
+		a.logger.Printf("terminal: %v", err)
+		go runtime.Quit(a.ctx)
+		return err
+	}
+	dir := a.startDir(settings)
+
+	a.mu.Lock()
 	if a.session != nil {
 		_ = a.session.Close()
 		a.session = nil
 	}
+	if a.tracker != nil {
+		a.tracker.Stop()
+		a.tracker = nil
+	}
 
 	session, err := terminal.Start(
+		terminal.Options{
+			Command:            shell,
+			Dir:                dir,
+			TermProgram:        paths.DirName(a.product.Name),
+			TermProgramVersion: a.product.Version,
+			ColorFGBG:          colorFGBG(settings),
+		},
 		terminalDimension(cols, 80),
 		terminalDimension(rows, 24),
 		func(chunk []byte) {
@@ -137,13 +172,42 @@ func (a *App) StartTerminal(cols, rows int) error {
 		},
 	)
 	if err != nil {
+		a.mu.Unlock()
 		a.logger.Printf("terminal: start: %v", err)
 		go runtime.Quit(a.ctx)
 		return err
 	}
 
 	a.session = session
+	if settings.Terminal.Dir == "" && a.statePath != "" {
+		a.tracker = state.NewTracker(
+			a.statePath,
+			func() (string, error) { return process.Cwd(session.Pid()) },
+			a.logger,
+		)
+		a.tracker.Start(dir)
+	}
+	a.mu.Unlock()
+
+	a.logger.Printf("terminal: %s in %s", shell, dir)
 	return nil
+}
+
+// ReportWorkingDir records an OSC 7 directory report for the session state.
+// Only local file:// reports are accepted, so a remote host cannot redirect
+// the next launch's directory.
+func (a *App) ReportWorkingDir(value string) {
+	dir := localDirectory(value)
+	if dir == "" {
+		return
+	}
+
+	a.mu.Lock()
+	tracker := a.tracker
+	a.mu.Unlock()
+	if tracker != nil {
+		tracker.SetOSC7(dir)
+	}
 }
 
 // WriteTerminal sends keyboard input to the shell.
@@ -168,13 +232,19 @@ func (a *App) ResizeTerminal(cols, rows int) error {
 	return session.Resize(terminalDimension(cols, 80), terminalDimension(rows, 24))
 }
 
-// StopTerminal hangs up the shell and releases the pseudo-terminal.
+// StopTerminal flushes the session state, hangs up the shell and releases the
+// pseudo-terminal.
 func (a *App) StopTerminal() {
 	a.mu.Lock()
 	session := a.session
+	tracker := a.tracker
 	a.session = nil
+	a.tracker = nil
 	a.mu.Unlock()
 
+	if tracker != nil {
+		tracker.Stop()
+	}
 	if session != nil {
 		_ = session.Close()
 	}
@@ -265,6 +335,68 @@ func (a *App) shellAlive() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.session != nil && a.session.Alive()
+}
+
+func (a *App) currentSettings() config.Config {
+	a.settingsMu.RLock()
+	defer a.settingsMu.RUnlock()
+	return a.settings
+}
+
+// startDir resolves where the shell starts: the pinned terminal.dir, else the
+// last session's directory when it still exists, else home.
+func (a *App) startDir(settings config.Config) string {
+	if settings.Terminal.Dir != "" {
+		return settings.Terminal.Dir
+	}
+
+	saved := state.Load(a.statePath)
+	if saved.Dir != "" {
+		if info, err := os.Stat(saved.Dir); err == nil && info.IsDir() {
+			return saved.Dir
+		}
+		a.logger.Printf("state: saved directory %q is gone; starting in home", saved.Dir)
+	}
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		a.logger.Printf("terminal: home directory: %v", err)
+		return ""
+	}
+	return home
+}
+
+// localDirectory parses an OSC 7 report, accepting only local file:// URIs.
+func localDirectory(value string) string {
+	parsed, err := url.Parse(strings.TrimSpace(value))
+	if err != nil || parsed.Scheme != "file" {
+		return ""
+	}
+
+	if host := parsed.Host; host != "" && !strings.EqualFold(host, "localhost") {
+		hostname, err := os.Hostname()
+		if err != nil || !strings.EqualFold(host, hostname) {
+			return ""
+		}
+	}
+
+	if !filepath.IsAbs(parsed.Path) {
+		return ""
+	}
+	return parsed.Path
+}
+
+// colorFGBG tells programs whether the theme is light or dark: foreground and
+// background as ANSI color numbers.
+func colorFGBG(settings config.Config) string {
+	name := settings.Theme.Name
+	if name == "" {
+		name = themes.DefaultName
+	}
+	if theme, ok := themes.Lookup(name); ok && theme.IsLight() {
+		return "0;15"
+	}
+	return "15;0"
 }
 
 func (a *App) currentSession() (*terminal.Session, error) {

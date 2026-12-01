@@ -144,6 +144,77 @@ func TestSessionAliveFalseAfterShellExit(t *testing.T) {
 	}
 }
 
+func TestSessionPid(t *testing.T) {
+	cmd := exec.Command("/bin/sh", "-c", "sleep 30")
+	session, err := start(cmd, 80, 24, nil, nil)
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = session.Close()
+	})
+
+	if got, want := session.Pid(), cmd.Process.Pid; got != want {
+		t.Errorf("Pid = %d, want %d", got, want)
+	}
+}
+
+func TestShellEnvSetsTheTerminalIdentity(t *testing.T) {
+	env := shellEnv(Options{
+		TermProgram:        "termiz",
+		TermProgramVersion: "9.9.9",
+		ColorFGBG:          "0;15",
+	})
+
+	got := envMap(env)
+	for name, want := range map[string]string{
+		"TERM":                 "xterm-256color",
+		"TERM_PROGRAM":         "termiz",
+		"TERM_PROGRAM_VERSION": "9.9.9",
+		"COLORFGBG":            "0;15",
+	} {
+		if got[name] != want {
+			t.Errorf("%s = %q, want %q", name, got[name], want)
+		}
+	}
+	if count := countEnv(env, "TERM="); count != 1 {
+		t.Errorf("TERM appears %d times, want once", count)
+	}
+}
+
+func TestShellEnvOmitsEmptyOverrides(t *testing.T) {
+	env := shellEnv(Options{})
+	got := envMap(env)
+
+	if got["TERM"] != "xterm-256color" {
+		t.Errorf("TERM = %q, want xterm-256color", got["TERM"])
+	}
+	if _, ok := got["COLORFGBG"]; ok {
+		t.Errorf("COLORFGBG = %q, want it omitted when unset", got["COLORFGBG"])
+	}
+}
+
+func envMap(env []string) map[string]string {
+	m := make(map[string]string, len(env))
+	for _, entry := range env {
+		name, value, ok := strings.Cut(entry, "=")
+		if ok {
+			m[name] = value
+		}
+	}
+	return m
+}
+
+func countEnv(env []string, prefix string) int {
+	count := 0
+	for _, entry := range env {
+		if strings.HasPrefix(entry, prefix) {
+			count++
+		}
+	}
+	return count
+}
+
 func TestCloseKillsShellThatIgnoresHangup(t *testing.T) {
 	cmd := exec.Command("/bin/sh", "-c", `trap "" HUP; printf ready; sleep 30`)
 	ready := make(chan struct{})

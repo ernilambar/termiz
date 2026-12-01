@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+
+	"termiz/internal/shellpath"
 )
 
 // Session is a shell attached to a pseudo-terminal.
@@ -24,21 +26,28 @@ type Session struct {
 	exited    bool
 }
 
-// Start launches the user's login shell in a pseudo-terminal of the given
-// size. onOutput receives every chunk of shell output as it is read; the
-// slice is only valid for the duration of the call. onExit runs once after
-// the shell exits on its own, not when the session is closed here.
-func Start(cols, rows uint16, onOutput func([]byte), onExit func()) (*Session, error) {
-	shell := os.Getenv("SHELL")
-	if shell == "" {
-		shell = "/bin/zsh"
-	}
+// Options configures the shell launch.
+type Options struct {
+	// Command is the resolved shell executable.
+	Command string
+	// Dir is the starting directory. Empty keeps the process working
+	// directory, which the app sets to home.
+	Dir string
+	// TermProgram and TermProgramVersion are advertised to the shell.
+	TermProgram        string
+	TermProgramVersion string
+	// ColorFGBG tells programs whether the theme is light or dark.
+	ColorFGBG string
+}
 
-	cmd := exec.Command(shell, "-l")
-	cmd.Env = shellEnv()
-	if home, err := os.UserHomeDir(); err == nil {
-		cmd.Dir = home
-	}
+// Start launches the shell in a pseudo-terminal of the given size. onOutput
+// receives every chunk of shell output as it is read; the slice is only valid
+// for the duration of the call. onExit runs once after the shell exits on its
+// own, not when the session is closed here.
+func Start(opts Options, cols, rows uint16, onOutput func([]byte), onExit func()) (*Session, error) {
+	cmd := exec.Command(opts.Command, shellpath.Args(opts.Command)...)
+	cmd.Env = shellEnv(opts)
+	cmd.Dir = opts.Dir
 
 	return start(cmd, cols, rows, onOutput, onExit)
 }
@@ -146,15 +155,39 @@ func (s *Session) wait(timeout time.Duration) bool {
 	}
 }
 
-// shellEnv returns the process environment with TERM set to a 256-colour
-// terminal, replacing any inherited TERM.
-func shellEnv() []string {
+// Pid returns the shell's process id, or 0 before it is running.
+func (s *Session) Pid() int {
+	if s.cmd.Process == nil {
+		return 0
+	}
+	return s.cmd.Process.Pid
+}
+
+// shellEnv returns the process environment with the terminal identity set,
+// replacing any inherited values for the same names.
+func shellEnv(opts Options) []string {
+	overrides := map[string]string{
+		"TERM":                 "xterm-256color",
+		"TERM_PROGRAM":         opts.TermProgram,
+		"TERM_PROGRAM_VERSION": opts.TermProgramVersion,
+		"COLORFGBG":            opts.ColorFGBG,
+	}
+
 	env := os.Environ()
-	filtered := make([]string, 0, len(env)+1)
+	filtered := make([]string, 0, len(env)+len(overrides))
 	for _, entry := range env {
-		if !strings.HasPrefix(entry, "TERM=") {
-			filtered = append(filtered, entry)
+		name, _, _ := strings.Cut(entry, "=")
+		if _, replaced := overrides[name]; replaced {
+			continue
+		}
+		filtered = append(filtered, entry)
+	}
+
+	// Map iteration is unordered, so append the overrides in a fixed order.
+	for _, name := range []string{"TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "COLORFGBG"} {
+		if value := overrides[name]; value != "" {
+			filtered = append(filtered, name+"="+value)
 		}
 	}
-	return append(filtered, "TERM=xterm-256color")
+	return filtered
 }

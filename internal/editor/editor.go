@@ -47,7 +47,7 @@ type Resolver struct {
 func New() *Resolver {
 	return &Resolver{
 		lookupEnv: os.Getenv,
-		path:      searchPath(),
+		path:      shellpath.SearchPath(),
 		fallback:  "/usr/bin/open",
 	}
 }
@@ -152,16 +152,7 @@ func (r *Resolver) lookup(name string) (string, bool) {
 		return "", false
 	}
 
-	for _, dir := range filepath.SplitList(r.path) {
-		if dir == "" {
-			continue
-		}
-		candidate := filepath.Join(dir, name)
-		if isExecutable(candidate) {
-			return candidate, true
-		}
-	}
-	return "", false
+	return shellpath.LookPath(name, r.path)
 }
 
 func isExecutable(path string) bool {
@@ -203,17 +194,6 @@ func isTerminalEditor(command string, args []string) bool {
 		return false
 	}
 	return terminalEditors[base]
-}
-
-func searchPath() string {
-	parts := make([]string, 0, 2)
-	if login := shellpath.Path(); login != "" {
-		parts = append(parts, login)
-	}
-	if inherited := os.Getenv("PATH"); inherited != "" {
-		parts = append(parts, inherited)
-	}
-	return strings.Join(parts, string(os.PathListSeparator))
 }
 
 func expandHome(path string) (string, error) {

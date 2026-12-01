@@ -7,9 +7,12 @@ package shellpath
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +34,105 @@ func Login() string {
 		return shell
 	}
 	return directoryShell()
+}
+
+// Resolve returns the absolute path of the shell to run, in the documented
+// order: the configured terminal.shell, then $SHELL, then the directory
+// service's login shell, then zsh. It never falls back to /bin/sh.
+func Resolve(configured string) (string, error) {
+	if value := strings.TrimSpace(configured); value != "" {
+		if path, ok := resolveCommand(value); ok {
+			return path, nil
+		}
+		return "", fmt.Errorf("shell %q not found", value)
+	}
+
+	for _, candidate := range []string{os.Getenv("SHELL"), directoryShell()} {
+		if value := strings.TrimSpace(candidate); value != "" {
+			if path, ok := resolveCommand(value); ok {
+				return path, nil
+			}
+		}
+	}
+
+	// macOS ships zsh; bash is the fallback when zsh is missing. /bin/sh is
+	// deliberately never chosen.
+	for _, fallback := range []string{"/bin/zsh", "/bin/bash"} {
+		if isExecutable(fallback) {
+			return fallback, nil
+		}
+	}
+	return "", errors.New("no shell found")
+}
+
+// Args returns the arguments that make shell a login shell. A program that is
+// not a known shell gets none, because -l is meaningless or harmful there.
+func Args(shell string) []string {
+	if loginShells[strings.ToLower(filepath.Base(shell))] {
+		return []string{"-l"}
+	}
+	return nil
+}
+
+// LookPath searches pathEnv for an executable file named name.
+func LookPath(name, pathEnv string) (string, bool) {
+	for _, dir := range filepath.SplitList(pathEnv) {
+		if dir == "" {
+			continue
+		}
+		candidate := filepath.Join(dir, name)
+		if isExecutable(candidate) {
+			return candidate, true
+		}
+	}
+	return "", false
+}
+
+// SearchPath returns the login shell's PATH ahead of the inherited one, so a
+// Dock launch can find commands the shell's rc files add.
+func SearchPath() string {
+	parts := make([]string, 0, 2)
+	if login := Path(); login != "" {
+		parts = append(parts, login)
+	}
+	if inherited := os.Getenv("PATH"); inherited != "" {
+		parts = append(parts, inherited)
+	}
+	return strings.Join(parts, string(os.PathListSeparator))
+}
+
+// loginShells are the shells that accept -l and read their login files.
+var loginShells = map[string]bool{
+	"ash":   true,
+	"bash":  true,
+	"csh":   true,
+	"dash":  true,
+	"fish":  true,
+	"ksh":   true,
+	"mksh":  true,
+	"pdksh": true,
+	"sh":    true,
+	"tcsh":  true,
+	"yash":  true,
+	"zsh":   true,
+}
+
+func resolveCommand(name string) (string, bool) {
+	if strings.ContainsRune(name, filepath.Separator) {
+		if isExecutable(name) {
+			return name, true
+		}
+		return "", false
+	}
+	return LookPath(name, SearchPath())
+}
+
+func isExecutable(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return false
+	}
+	return info.Mode()&0o111 != 0
 }
 
 // Path returns the PATH exported by the login shell, or an empty string when
