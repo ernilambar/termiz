@@ -3,6 +3,8 @@ import type {keys} from '../../../wailsjs/go/models';
 export interface BindingIndex {
     global: Map<string, string>;
     find: Map<string, string>;
+    failure: Map<string, string>;
+    copyMode: Map<string, string>;
 }
 
 // indexBindings turns action -> chords into chord -> action, per scope. The
@@ -11,6 +13,8 @@ export function indexBindings(bindings: keys.Bindings | undefined): BindingIndex
     return {
         global: indexScope(bindings?.global),
         find: indexScope(bindings?.find),
+        failure: indexScope(bindings?.failure),
+        copyMode: indexScope(bindings?.copyMode),
     };
 }
 

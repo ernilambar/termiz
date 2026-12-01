@@ -102,12 +102,20 @@ OSC 1337 file transfers are saved to `terminal.download_dir` when set, never
 overwriting an existing file; both settings need a restart. Inline Sixel and
 iTerm2 images render in place.
 
+⌘⇧Space enters vi-style copy mode (h j k l, w/b, 0/$, g/G, Ctrl+U/D, v/V,
+y yank, / and ? search, n/N for matches, Esc to exit). ⌘⇧U labels URLs and
+paths on screen, ⌘⇧Y labels them for copying. With OSC 133 semantic prompts,
+⌘↑/⌘↓ jump between prompts, ⌘⇧E jumps to the last failed command and shows its
+exit code (Enter copies the command), and ⌘⇧O selects the last command's
+output.
+
 ## Development
 
 ```bash
 wails dev                          # dev server with live frontend reload
 ./scripts/gate.sh                  # quality gate: scripts, gofmt, vet, tests
 (cd frontend && pnpm run check)    # Svelte typecheck
+(cd frontend && pnpm test)         # frontend unit tests
 ./scripts/bundle.sh                # quality gate + macOS bundle
 ```
 

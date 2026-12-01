@@ -11,6 +11,8 @@ export interface Progress {
 export interface CommandMark {
     prompt: IMarker;
     command?: IMarker;
+    output?: IMarker;
+    finished?: IMarker;
     exitCode?: number;
     startedAt?: number;
     durationMs?: number;
@@ -124,6 +126,8 @@ export function registerProtocols(terminal: Terminal, callbacks: ProtocolCallbac
             for (const mark of marks) {
                 mark.prompt.dispose();
                 mark.command?.dispose();
+                mark.output?.dispose();
+                mark.finished?.dispose();
             }
             marks.length = 0;
         },
@@ -193,9 +197,11 @@ function handleSemanticPrompt(
             current.command = terminal.registerMarker(0);
             break;
         case 'C':
+            current.output = terminal.registerMarker(0);
             current.startedAt = Date.now();
             break;
         case 'D': {
+            current.finished = terminal.registerMarker(0);
             const finishedAt = Date.now();
             current.exitCode = Number.isFinite(Number(exitCode)) ? Number(exitCode) : undefined;
             if (current.startedAt) {

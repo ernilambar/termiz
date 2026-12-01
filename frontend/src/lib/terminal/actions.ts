@@ -17,6 +17,14 @@ export interface ActionContext {
     nextMatch: () => void;
     prevMatch: () => void;
     zoom: (direction: 'in' | 'out' | 'reset') => void;
+    copyMode: () => void;
+    hints: (copy: boolean) => void;
+    prevPrompt: () => void;
+    nextPrompt: () => void;
+    jumpFailure: () => void;
+    jumpFailureNext: () => void;
+    copyFailure: () => void;
+    selectOutput: () => void;
     notImplemented: (action: string) => void;
 }
 
@@ -88,8 +96,36 @@ export function runAction(action: string, ctx: ActionContext): boolean {
         case 'scroll-bottom':
             terminal.scrollToBottom();
             return true;
+
+        case 'copy-mode':
+            ctx.copyMode();
+            return true;
+        case 'hints':
+            ctx.hints(false);
+            return true;
+        case 'hints-copy':
+            ctx.hints(true);
+            return true;
+        case 'prev-prompt':
+            ctx.prevPrompt();
+            return true;
+        case 'next-prompt':
+            ctx.nextPrompt();
+            return true;
+        case 'jump-failure':
+            ctx.jumpFailure();
+            return true;
+        case 'jump-failure-next':
+            ctx.jumpFailureNext();
+            return true;
+        case 'copy-failure':
+            ctx.copyFailure();
+            return true;
+        case 'select-output':
+            ctx.selectOutput();
+            return true;
+
         default:
-            // Copy mode, hints and the OSC 133 jumps arrive in later phases.
             ctx.notImplemented(action);
             return true;
     }
