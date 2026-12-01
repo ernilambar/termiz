@@ -21,6 +21,7 @@ import (
 	"termiz/internal/keys"
 	"termiz/internal/logging"
 	"termiz/internal/paths"
+	"termiz/internal/pipe"
 	"termiz/internal/process"
 	"termiz/internal/shellpath"
 	"termiz/internal/state"
@@ -104,6 +105,12 @@ type App struct {
 	session *terminal.Session
 	tracker *state.Tracker
 	filter  *cursorlock.Filter
+	pipe    *pipe.Writer
+
+	// Session-scoped protocol settings, captured when the shell starts because
+	// terminal.allow_osc52 and terminal.download_dir need a restart.
+	allowOSC52  bool
+	downloadDir string
 
 	// statePath is the session state file, empty when it cannot be resolved.
 	statePath string
@@ -177,8 +184,17 @@ func (a *App) StartTerminal(cols, rows int) error {
 	}
 	dir := a.startDir(settings)
 	filter := cursorlock.New(settings.Terminal.CursorLock)
+	writer := pipe.New(func(data []byte) {
+		runtime.EventsEmit(a.ctx, terminalOutputEvent, base64.StdEncoding.EncodeToString(data))
+	}, pipe.Options{})
 
 	a.mu.Lock()
+	if a.pipe != nil {
+		// Close the pump first so a reader blocked on backpressure can exit
+		// before the PTY close waits for it.
+		a.pipe.Close()
+		a.pipe = nil
+	}
 	if a.session != nil {
 		_ = a.session.Close()
 		a.session = nil
@@ -203,7 +219,7 @@ func (a *App) StartTerminal(cols, rows int) error {
 			if len(filtered) == 0 {
 				return
 			}
-			runtime.EventsEmit(a.ctx, terminalOutputEvent, base64.StdEncoding.EncodeToString(filtered))
+			writer.Write(filtered)
 		},
 		func() {
 			// The shell exiting on its own closes the window without a prompt,
@@ -214,6 +230,7 @@ func (a *App) StartTerminal(cols, rows int) error {
 	)
 	if err != nil {
 		a.mu.Unlock()
+		writer.Close()
 		a.logger.Printf("terminal: start: %v", err)
 		go runtime.Quit(a.ctx)
 		return err
@@ -221,6 +238,9 @@ func (a *App) StartTerminal(cols, rows int) error {
 
 	a.session = session
 	a.filter = filter
+	a.pipe = writer
+	a.allowOSC52 = settings.Terminal.AllowOSC52
+	a.downloadDir = settings.Terminal.DownloadDir
 	if settings.Terminal.Dir == "" && a.statePath != "" {
 		a.tracker = state.NewTracker(
 			a.statePath,
@@ -280,13 +300,20 @@ func (a *App) StopTerminal() {
 	a.mu.Lock()
 	session := a.session
 	tracker := a.tracker
+	writer := a.pipe
 	a.session = nil
 	a.tracker = nil
+	a.pipe = nil
 	a.filter = nil
 	a.mu.Unlock()
 
 	if tracker != nil {
 		tracker.Stop()
+	}
+	if writer != nil {
+		// Closing the pump releases a reader blocked on backpressure before the
+		// PTY close waits for it.
+		writer.Close()
 	}
 	if session != nil {
 		_ = session.Close()

@@ -81,12 +81,14 @@ probes), `internal/state` (the atomic session-state file and its sampler),
 `internal/process` (libproc working-directory reads),
 `internal/cursorlock` (DECSCUSR filtering for the cursor lock),
 `internal/appearance` (live light/dark window chrome), `internal/keys` (the
-action registry and chord parser) and `internal/themes` (the embedded color
-corpus). The app name and version are read from `wails.json` at startup, so
-its `info.productName` and `info.productVersion` are the only places to change
+action registry and chord parser), `internal/pipe` (output batching and
+backpressure), `internal/downloads` (OSC 1337 file writes), `internal/notify`
+(macOS notifications) and `internal/themes` (the embedded color corpus). The
+app name and version are read from `wails.json` at startup, so its
+`info.productName` and `info.productVersion` are the only places to change
 them. The terminal UI is a Svelte 5 + Vite + xterm.js app in `frontend/`;
 `src/App.svelte` is the root, the terminal lives in `src/lib/Terminal.svelte`,
-and chord matching plus action dispatch sit in `src/lib/keys/` and
+and chord matching, actions and OSC protocols sit in `src/lib/keys/` and
 `src/lib/terminal/`.
 Build metadata lives in `wails.json` (`outputfilename`, `info.productName`,
 `info.productVersion`), and the macOS bundle templates live in

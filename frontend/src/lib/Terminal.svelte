@@ -1,15 +1,18 @@
 <script lang="ts">
     import {onMount, tick} from 'svelte';
     import {FitAddon} from '@xterm/addon-fit';
+    import {ImageAddon} from '@xterm/addon-image';
     import {SearchAddon} from '@xterm/addon-search';
+    import {WebLinksAddon} from '@xterm/addon-web-links';
     import {Terminal, type ITerminalOptions, type ITheme} from '@xterm/xterm';
     import '@xterm/xterm/css/xterm.css';
     import {app} from '../../wailsjs/go/models';
-    import {ReportWorkingDir, ResizeTerminal, SetWindowTitle, StartTerminal, StopTerminal, WriteTerminal} from '../../wailsjs/go/app/App';
-    import {EventsOff, EventsOn} from '../../wailsjs/runtime/runtime';
+    import {Notify, OSC52Clipboard, ReportWorkingDir, ResizeTerminal, SaveDownload, SetWindowTitle, StartTerminal, StopTerminal, TerminalOutputAck, WriteTerminal} from '../../wailsjs/go/app/App';
+    import {BrowserOpenURL, EventsOff, EventsOn} from '../../wailsjs/runtime/runtime';
     import {chordFromEvent} from './keys/chord';
     import {indexBindings} from './keys/index';
     import {type ActionContext, runAction} from './terminal/actions';
+    import {type Progress, registerProtocols} from './terminal/protocols';
 
     const outputEvent = 'terminal:output';
     const exitEvent = 'terminal:exit';
@@ -40,6 +43,9 @@
     let findOpen = $state(false);
     let findTerm = $state('');
     let findRegex = $state(false);
+    let progress = $state<Progress | null>(null);
+    let cursorShape = $state('default');
+    let protocols: {dispose: () => void} | undefined;
 
     let baseFontSize = 14;
     let zoom = 1;
@@ -117,6 +123,13 @@
         const options: ITerminalOptions = {
             allowProposedApi: true,
             cursorBlink: true,
+            linkHandler: {
+                activate: (event, text) => {
+                    if (event.metaKey) {
+                        BrowserOpenURL(text);
+                    }
+                },
+            },
         };
         if (current) {
             baseFontSize = current.fontSize;
@@ -131,8 +144,7 @@
         return options;
     }
 
-    function refit() {
-        if (!term) {
+    function refit() {        if (!term) {
             return;
         }
         fit?.fit();
@@ -210,6 +222,16 @@
         } catch (error) {
             console.warn('termiz: find failed', error);
         }
+    }
+
+    function progressWidth(): number {
+        if (!progress) {
+            return 0;
+        }
+        if (progress.value < 0) {
+            return 30;
+        }
+        return Math.min(100, Math.max(0, progress.value));
     }
 
     function dispatch(action: string): boolean {
@@ -306,6 +328,14 @@
         search = new SearchAddon();
         term.loadAddon(fit);
         term.loadAddon(search);
+        term.loadAddon(
+            new WebLinksAddon((event, uri) => {
+                if (event.metaKey) {
+                    BrowserOpenURL(uri);
+                }
+            }),
+        );
+        term.loadAddon(new ImageAddon());
 
         term.open(host);
         fit.fit();
@@ -314,7 +344,9 @@
             if (typeof payload !== 'string') {
                 return;
             }
-            term!.write(Uint8Array.from(atob(payload), (char) => char.charCodeAt(0)));
+            const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0));
+            term!.write(bytes);
+            TerminalOutputAck(bytes.length).catch(console.error);
         };
 
         EventsOn(outputEvent, output);
@@ -337,6 +369,24 @@
         const workingDir = term.parser.registerOscHandler(7, (data) => {
             ReportWorkingDir(data).catch(console.error);
             return true;
+        });
+
+        protocols = registerProtocols(term, {
+            notify: (title, body) => {
+                Notify(title, body).catch(console.error);
+            },
+            saveDownload: (name, data) => {
+                SaveDownload(name, data).catch((error) => console.warn('termiz: download failed', error));
+            },
+            clipboard: (text) => {
+                OSC52Clipboard(text).catch((error) => console.debug('termiz: OSC 52 ignored', error));
+            },
+            onProgress: (value) => {
+                progress = value;
+            },
+            onCursor: (value) => {
+                cursorShape = value;
+            },
         });
 
         term.attachCustomKeyEventHandler((event) => {
@@ -364,6 +414,10 @@
             input.dispose();
             title.dispose();
             workingDir.dispose();
+            protocols?.dispose();
+            protocols = undefined;
+            progress = null;
+            cursorShape = 'default';
             observer.disconnect();
             EventsOff(outputEvent);
             EventsOff(exitEvent);
@@ -377,7 +431,16 @@
 </script>
 
 <div class="terminal-shell">
-    <div class="terminal" bind:this={host}></div>
+    {#if progress && progress.state !== 0}
+        <div class="progress" class:error={progress.state === 2} class:warning={progress.state === 4} aria-hidden="true">
+            <div
+                class="progress-bar"
+                class:indeterminate={progress.value < 0}
+                style="width: {progressWidth()}%"
+            ></div>
+        </div>
+    {/if}
+    <div class="terminal" bind:this={host} style:cursor={cursorShape}></div>
     {#if findOpen}
         <div class="find-bar">
             <input
@@ -448,5 +511,45 @@
     .find-bar button.active {
         border-color: #444;
         background: #2b3240;
+    }
+
+    .progress {
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 0;
+        z-index: 2;
+        height: 3px;
+        overflow: hidden;
+        background: #2b3240;
+    }
+
+    .progress-bar {
+        height: 100%;
+        background: #58a6ff;
+        transition: width 120ms linear;
+    }
+
+    .progress.error .progress-bar {
+        background: #f14c4c;
+    }
+
+    .progress.warning .progress-bar {
+        background: #e5e510;
+    }
+
+    .progress-bar.indeterminate {
+        animation: progress-pulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes progress-pulse {
+        0%,
+        100% {
+            opacity: 0.35;
+        }
+
+        50% {
+            opacity: 1;
+        }
     }
 </style>

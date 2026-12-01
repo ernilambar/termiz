@@ -94,6 +94,14 @@ hints = "none"                     # none/off/empty lets the key reach the progr
 are validated at load and on reload: unknown actions, bad chords and collisions
 are logged and dropped deterministically.
 
+Links in output are Cmd-clickable — OSC 8 hyperlinks and detected URLs open in
+the browser. Programs can raise macOS notifications (OSC 9 and OSC 777) and
+report progress (OSC 9;4), which shows as a thin bar above the terminal. The
+clipboard is writable by programs only when `terminal.allow_osc52 = true`, and
+OSC 1337 file transfers are saved to `terminal.download_dir` when set, never
+overwriting an existing file; both settings need a restart. Inline Sixel and
+iTerm2 images render in place.
+
 ## Development
 
 ```bash
