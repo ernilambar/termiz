@@ -72,6 +72,11 @@ in is stored in `$XDG_STATE_HOME/termiz/state.toml` (mode 0600) and restored on
 the next launch unless `terminal.dir` pins one; a deleted directory falls back
 to home.
 
+`font.family`, `font.size`, `font.line_height`, `theme.name`,
+`terminal.scrollback_rows`, and the cursor keys apply to the terminal, and
+⌘⇧, re-applies them live along with the window chrome and background. With
+`terminal.cursor_lock` on, programs cannot change the cursor shape.
+
 ## Development
 
 ```bash

@@ -14,7 +14,9 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"termiz/internal/appearance"
 	"termiz/internal/config"
+	"termiz/internal/cursorlock"
 	"termiz/internal/dialog"
 	"termiz/internal/editor"
 	"termiz/internal/logging"
@@ -63,9 +65,30 @@ func LoadConfig(data []byte) Config {
 }
 
 // TerminalSettings is the configuration subset the terminal view applies
-// itself. More fields arrive with the rendering and keybinding phases.
+// itself.
 type TerminalSettings struct {
-	Padding int `json:"padding"`
+	Padding     int       `json:"padding"`
+	FontFamily  string    `json:"fontFamily"`
+	FontSize    int       `json:"fontSize"`
+	LineHeight  float64   `json:"lineHeight"`
+	Scrollback  int       `json:"scrollback"`
+	CursorStyle string    `json:"cursorStyle"`
+	CursorBlink bool      `json:"cursorBlink"`
+	CursorLock  bool      `json:"cursorLock"`
+	Theme       ThemeView `json:"theme"`
+}
+
+// ThemeView is a resolved color theme for the terminal view.
+type ThemeView struct {
+	Name                string   `json:"name"`
+	Background          string   `json:"background"`
+	Foreground          string   `json:"foreground"`
+	Cursor              string   `json:"cursor"`
+	CursorAccent        string   `json:"cursorAccent"`
+	SelectionBackground string   `json:"selectionBackground"`
+	SelectionForeground string   `json:"selectionForeground"`
+	ANSI                []string `json:"ansi"`
+	Light               bool     `json:"light"`
 }
 
 // App struct
@@ -81,6 +104,7 @@ type App struct {
 	mu      sync.Mutex
 	session *terminal.Session
 	tracker *state.Tracker
+	filter  *cursorlock.Filter
 
 	// statePath is the session state file, empty when it cannot be resolved.
 	statePath string
@@ -112,9 +136,21 @@ func (a *App) Shutdown(_ context.Context) {
 
 // TerminalSettings returns the settings the terminal view applies.
 func (a *App) TerminalSettings() TerminalSettings {
-	a.settingsMu.RLock()
-	defer a.settingsMu.RUnlock()
-	return TerminalSettings{Padding: a.settings.Window.Padding}
+	return terminalSettings(a.currentSettings())
+}
+
+func terminalSettings(settings config.Config) TerminalSettings {
+	return TerminalSettings{
+		Padding:     settings.Window.Padding,
+		FontFamily:  settings.Font.Family,
+		FontSize:    settings.Font.Size,
+		LineHeight:  settings.Font.LineHeight,
+		Scrollback:  settings.Terminal.ScrollbackRows,
+		CursorStyle: settings.Terminal.CursorStyle,
+		CursorBlink: settings.Terminal.CursorBlink,
+		CursorLock:  settings.Terminal.CursorLock,
+		Theme:       themeView(settings.Theme.Name),
+	}
 }
 
 // SetWindowTitle follows the shell's title requests (OSC 0/1/2). An empty
@@ -140,6 +176,7 @@ func (a *App) StartTerminal(cols, rows int) error {
 		return err
 	}
 	dir := a.startDir(settings)
+	filter := cursorlock.New(settings.Terminal.CursorLock)
 
 	a.mu.Lock()
 	if a.session != nil {
@@ -162,7 +199,11 @@ func (a *App) StartTerminal(cols, rows int) error {
 		terminalDimension(cols, 80),
 		terminalDimension(rows, 24),
 		func(chunk []byte) {
-			runtime.EventsEmit(a.ctx, terminalOutputEvent, base64.StdEncoding.EncodeToString(chunk))
+			filtered := filter.Write(chunk)
+			if len(filtered) == 0 {
+				return
+			}
+			runtime.EventsEmit(a.ctx, terminalOutputEvent, base64.StdEncoding.EncodeToString(filtered))
 		},
 		func() {
 			// The shell exiting on its own closes the window without a prompt,
@@ -179,6 +220,7 @@ func (a *App) StartTerminal(cols, rows int) error {
 	}
 
 	a.session = session
+	a.filter = filter
 	if settings.Terminal.Dir == "" && a.statePath != "" {
 		a.tracker = state.NewTracker(
 			a.statePath,
@@ -240,6 +282,7 @@ func (a *App) StopTerminal() {
 	tracker := a.tracker
 	a.session = nil
 	a.tracker = nil
+	a.filter = nil
 	a.mu.Unlock()
 
 	if tracker != nil {
@@ -322,6 +365,16 @@ func (a *App) reloadConfiguration() {
 		a.settingsMu.Unlock()
 		a.logger.Printf("reload: %s", path)
 
+		// The view applies fonts, theme and cursor settings from the event;
+		// the window chrome and cursor lock are backend concerns.
+		a.applyWindowTheme(settings)
+		a.mu.Lock()
+		filter := a.filter
+		a.mu.Unlock()
+		if filter != nil {
+			filter.SetLocked(settings.Terminal.CursorLock)
+		}
+
 		runtime.EventsEmit(a.ctx, settingsChangedEvent, a.TerminalSettings())
 	}()
 }
@@ -329,6 +382,67 @@ func (a *App) reloadConfiguration() {
 func (a *App) settingsError(err error) {
 	a.logger.Printf("settings: %v", err)
 	dialog.Alert(a.product.Name+" — Settings", settingsFailedMessage+"\n\n"+err.Error())
+}
+
+// applyWindowTheme keeps the native window chrome and background in step with
+// the terminal theme. It runs off the main thread; the runtime setters and the
+// appearance shim dispatch where AppKit requires.
+func (a *App) applyWindowTheme(settings config.Config) {
+	view := themeView(settings.Theme.Name)
+	if r, g, b, ok := themes.ParseHex(view.Background); ok {
+		runtime.WindowSetBackgroundColour(a.ctx, r, g, b, 255)
+	}
+	appearance.Set(view.Light)
+}
+
+// themeView resolves a theme name into the colors the terminal view needs.
+// The Default theme has no colors of its own, so its palette is the built-in
+// VS Code Dark+ approximation the terminal library uses.
+func themeView(name string) ThemeView {
+	theme, ok := themes.Lookup(name)
+	if !ok || theme.Name == themes.DefaultName {
+		return defaultThemeView()
+	}
+
+	view := ThemeView{
+		Name:                theme.Name,
+		Background:          theme.Background,
+		Foreground:          theme.Foreground,
+		Cursor:              firstNonEmpty(theme.Cursor, theme.Foreground),
+		CursorAccent:        firstNonEmpty(theme.CursorText, theme.Background),
+		SelectionBackground: firstNonEmpty(theme.SelectionBackground, theme.ANSI[8]),
+		SelectionForeground: firstNonEmpty(theme.SelectionForeground, theme.Foreground),
+		ANSI:                append([]string(nil), theme.ANSI[:]...),
+		Light:               theme.IsLight(),
+	}
+	return view
+}
+
+func defaultThemeView() ThemeView {
+	return ThemeView{
+		Name:                themes.DefaultName,
+		Background:          "#141418",
+		Foreground:          "#e5e5e5",
+		Cursor:              "#e5e5e5",
+		CursorAccent:        "#141418",
+		SelectionBackground: "#264f78",
+		SelectionForeground: "#e5e5e5",
+		ANSI: []string{
+			"#000000", "#cd3131", "#0dbc79", "#e5e510",
+			"#2472c8", "#bc3fbc", "#11a8cd", "#e5e5e5",
+			"#666666", "#f14c4c", "#23d18b", "#f5f543",
+			"#3b8eea", "#d670d6", "#29b8db", "#e5e5e5",
+		},
+	}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 func (a *App) shellAlive() bool {

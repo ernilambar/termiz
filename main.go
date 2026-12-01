@@ -52,7 +52,7 @@ func main() {
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
+		BackgroundColour: windowBackground(settings),
 		Menu:             app.BuildMenu(product, application),
 		OnStartup:        application.Startup,
 		OnShutdown:       application.Shutdown,
@@ -95,6 +95,22 @@ func windowAppearance(settings config.Config) mac.AppearanceType {
 		return mac.NSAppearanceNameAqua
 	}
 	return mac.NSAppearanceNameDarkAqua
+}
+
+// windowBackground returns the theme's background so the webview never flashes
+// a different color before the terminal paints. The Default theme has no color
+// of its own and uses the built-in dark background.
+func windowBackground(settings config.Config) *options.RGBA {
+	name := settings.Theme.Name
+	if name == "" {
+		name = themes.DefaultName
+	}
+	if theme, ok := themes.Lookup(name); ok {
+		if r, g, b, ok := theme.BackgroundRGB(); ok {
+			return &options.RGBA{R: r, G: g, B: b, A: 1}
+		}
+	}
+	return &options.RGBA{R: 20, G: 20, B: 24, A: 1}
 }
 
 // loadSettings reads the configuration chain and logs every warning. A file

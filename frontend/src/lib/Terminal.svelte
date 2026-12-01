@@ -1,34 +1,127 @@
 <script lang="ts">
     import {onMount} from 'svelte';
     import {FitAddon} from '@xterm/addon-fit';
-    import {Terminal} from '@xterm/xterm';
+    import {Terminal, type ITerminalOptions, type ITheme} from '@xterm/xterm';
     import '@xterm/xterm/css/xterm.css';
+    import {app} from '../../wailsjs/go/models';
     import {ReportWorkingDir, ResizeTerminal, SetWindowTitle, StartTerminal, StopTerminal, WriteTerminal} from '../../wailsjs/go/app/App';
     import {EventsOff, EventsOn} from '../../wailsjs/runtime/runtime';
 
     const outputEvent = 'terminal:output';
     const exitEvent = 'terminal:exit';
+    // xterm.js defaults to 1000 rows; the config's 0 means "library default".
+    const libraryScrollback = 1000;
+    const fontFallbacks = 'Menlo, Monaco, "SF Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace';
+
+    let {settings = null}: {settings?: app.TerminalSettings | null} = $props();
 
     let host: HTMLDivElement | undefined = $state();
+    let term: Terminal | undefined;
+    let fit: FitAddon | undefined;
+
+    function fontFamily(family: string | undefined): string {
+        const name = (family ?? '').trim();
+        if (!name) {
+            return fontFallbacks;
+        }
+        if (/^(monospace|sans-serif|serif|ui-monospace)$/i.test(name) || /^".*"$|^'.*'$/.test(name)) {
+            return `${name}, ${fontFallbacks}`;
+        }
+        return `"${name.replaceAll('"', '')}", ${fontFallbacks}`;
+    }
+
+    function scrollback(rows: number): number {
+        if (rows < 0) {
+            return 0;
+        }
+        if (rows === 0) {
+            return libraryScrollback;
+        }
+        return rows;
+    }
+
+    function cursorStyle(style: string | undefined): 'block' | 'underline' | 'bar' {
+        switch (style) {
+            case 'underline':
+            case 'bar':
+                return style;
+            default:
+                return 'block';
+        }
+    }
+
+    function terminalTheme(theme: app.ThemeView): ITheme {
+        const ansi = theme.ansi ?? [];
+        return {
+            background: theme.background,
+            foreground: theme.foreground,
+            cursor: theme.cursor,
+            cursorAccent: theme.cursorAccent,
+            selectionBackground: theme.selectionBackground,
+            selectionForeground: theme.selectionForeground,
+            black: ansi[0],
+            red: ansi[1],
+            green: ansi[2],
+            yellow: ansi[3],
+            blue: ansi[4],
+            magenta: ansi[5],
+            cyan: ansi[6],
+            white: ansi[7],
+            brightBlack: ansi[8],
+            brightRed: ansi[9],
+            brightGreen: ansi[10],
+            brightYellow: ansi[11],
+            brightBlue: ansi[12],
+            brightMagenta: ansi[13],
+            brightCyan: ansi[14],
+            brightWhite: ansi[15],
+        };
+    }
+
+    function terminalOptions(current: app.TerminalSettings | null): ITerminalOptions {
+        const options: ITerminalOptions = {
+            allowProposedApi: true,
+            cursorBlink: true,
+        };
+        if (current) {
+            options.fontFamily = fontFamily(current.fontFamily);
+            options.fontSize = current.fontSize;
+            options.lineHeight = current.lineHeight;
+            options.scrollback = scrollback(current.scrollback);
+            options.cursorStyle = cursorStyle(current.cursorStyle);
+            options.cursorBlink = current.cursorBlink;
+            options.theme = terminalTheme(current.theme);
+        }
+        return options;
+    }
+
+    function applySettings(target: Terminal, current: app.TerminalSettings) {
+        target.options.fontFamily = fontFamily(current.fontFamily);
+        target.options.fontSize = current.fontSize;
+        target.options.lineHeight = current.lineHeight;
+        target.options.scrollback = scrollback(current.scrollback);
+        target.options.cursorStyle = cursorStyle(current.cursorStyle);
+        target.options.cursorBlink = current.cursorBlink;
+        target.options.theme = terminalTheme(current.theme);
+    }
+
+    $effect(() => {
+        const current = settings;
+        if (!term || !current) {
+            return;
+        }
+        applySettings(term, current);
+        fit?.fit();
+        ResizeTerminal(term.cols, term.rows).catch(console.error);
+    });
 
     onMount(() => {
         if (!host) {
             return;
         }
 
-        const term = new Terminal({
-            cursorBlink: true,
-            fontFamily: '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace',
-            fontSize: 14,
-            lineHeight: 1.2,
-            theme: {
-                background: '#0d1117',
-                foreground: '#c9d1d9',
-                cursor: '#58a6ff',
-                selectionBackground: '#264f78',
-            },
-        });
-        const fit = new FitAddon();
+        term = new Terminal(terminalOptions(settings));
+        fit = new FitAddon();
         term.loadAddon(fit);
 
         term.open(host);
@@ -38,15 +131,15 @@
             if (typeof payload !== 'string') {
                 return;
             }
-            term.write(Uint8Array.from(atob(payload), (char) => char.charCodeAt(0)));
+            term!.write(Uint8Array.from(atob(payload), (char) => char.charCodeAt(0)));
         };
 
         EventsOn(outputEvent, output);
-        EventsOn(exitEvent, () => term.write('\r\n[process exited]\r\n'));
+        EventsOn(exitEvent, () => term!.write('\r\n[process exited]\r\n'));
 
         const observer = new ResizeObserver(() => {
-            fit.fit();
-            ResizeTerminal(term.cols, term.rows).catch(console.error);
+            fit!.fit();
+            ResizeTerminal(term!.cols, term!.rows).catch(console.error);
         });
         observer.observe(host);
 
@@ -64,7 +157,7 @@
         });
 
         StartTerminal(term.cols, term.rows).catch((error) => {
-            term.write(`\r\nFailed to start shell: ${String(error)}\r\n`);
+            term!.write(`\r\nFailed to start shell: ${String(error)}\r\n`);
         });
 
         term.focus();
@@ -76,7 +169,9 @@
             observer.disconnect();
             EventsOff(outputEvent);
             EventsOff(exitEvent);
-            term.dispose();
+            term!.dispose();
+            term = undefined;
+            fit = undefined;
             StopTerminal().catch(console.error);
         };
     });

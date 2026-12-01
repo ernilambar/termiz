@@ -1,19 +1,25 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import {onMount} from 'svelte';
     import TerminalView from './lib/Terminal.svelte';
-    import { TerminalSettings } from '../wailsjs/go/app/App';
-    import { EventsOff, EventsOn } from '../wailsjs/runtime/runtime';
+    import {app} from '../wailsjs/go/models';
+    import {TerminalSettings} from '../wailsjs/go/app/App';
+    import {EventsOff, EventsOn} from '../wailsjs/runtime/runtime';
 
     const settingsEvent = 'settings:changed';
     const maxPadding = 64;
 
-    let padding = $state(8);
+    let settings = $state<app.TerminalSettings | null>(null);
 
-    function applySettings(settings: { padding?: number }) {
-        const next = Number(settings?.padding);
-        if (Number.isFinite(next)) {
-            padding = Math.min(maxPadding, Math.max(0, next));
+    function applySettings(next: app.TerminalSettings) {
+        settings = next;
+        if (next.theme?.background) {
+            document.body.style.background = next.theme.background;
         }
+    }
+
+    function padding(): number {
+        const value = Number(settings?.padding ?? 8);
+        return Number.isFinite(value) ? Math.min(maxPadding, Math.max(0, value)) : 8;
     }
 
     onMount(() => {
@@ -26,8 +32,8 @@
     });
 </script>
 
-<div class="shell" style="padding: {padding}px">
-    <TerminalView />
+<div class="shell" style="padding: {padding()}px">
+    <TerminalView {settings} />
 </div>
 
 <style>

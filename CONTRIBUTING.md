@@ -78,12 +78,14 @@ include chain), `internal/cli` (help, version and theme listing),
 `internal/editor` (settings-editor resolution), `internal/dialog` (native
 alerts usable off the main thread), `internal/shellpath` (login shell and PATH
 probes), `internal/state` (the atomic session-state file and its sampler),
-`internal/process` (libproc working-directory reads) and `internal/themes` (the
-embedded color corpus). The app name and version are read from `wails.json` at
-startup, so its `info.productName` and `info.productVersion` are the only
-places to change them. The terminal UI is a Svelte 5 + Vite + xterm.js app in
-`frontend/`; `src/App.svelte` is the root and the terminal lives in
-`src/lib/Terminal.svelte`.
+`internal/process` (libproc working-directory reads),
+`internal/cursorlock` (DECSCUSR filtering for the cursor lock),
+`internal/appearance` (live light/dark window chrome) and `internal/themes`
+(the embedded color corpus). The app name and version are read from
+`wails.json` at startup, so its `info.productName` and `info.productVersion`
+are the only places to change them. The terminal UI is a Svelte 5 + Vite +
+xterm.js app in `frontend/`; `src/App.svelte` is the root and the terminal
+lives in `src/lib/Terminal.svelte`.
 Build metadata lives in `wails.json` (`outputfilename`, `info.productName`,
 `info.productVersion`), and the macOS bundle templates live in
 `build/darwin/`.

@@ -5,7 +5,90 @@ import (
 	"testing"
 
 	"termiz/internal/config"
+	"termiz/internal/themes"
 )
+
+func TestThemeViewDefault(t *testing.T) {
+	view := themeView("")
+
+	if view.Name != themes.DefaultName {
+		t.Errorf("name = %q, want Default", view.Name)
+	}
+	if view.Background != "#141418" || view.Foreground != "#e5e5e5" {
+		t.Errorf("default colors = %+v", view)
+	}
+	if len(view.ANSI) != 16 {
+		t.Fatalf("ANSI = %d colors, want 16", len(view.ANSI))
+	}
+	if view.ANSI[1] != "#cd3131" || view.ANSI[15] != "#e5e5e5" {
+		t.Errorf("default palette = %v", view.ANSI)
+	}
+	if view.Light {
+		t.Error("default theme is light, want dark")
+	}
+}
+
+func TestThemeViewBundledTheme(t *testing.T) {
+	view := themeView("3024 Day")
+
+	if view.Name != "3024 Day" {
+		t.Errorf("name = %q, want 3024 Day", view.Name)
+	}
+	if view.Background != "#f7f7f7" || view.Foreground != "#4a4543" {
+		t.Errorf("colors = %+v", view)
+	}
+	if len(view.ANSI) != 16 || view.ANSI[0] != "#090300" {
+		t.Errorf("palette = %v", view.ANSI)
+	}
+	if !view.Light {
+		t.Error("light theme reported as dark")
+	}
+	if view.Cursor == "" || view.SelectionBackground == "" || view.CursorAccent == "" {
+		t.Errorf("derived colors incomplete: %+v", view)
+	}
+}
+
+func TestThemeViewIsCaseInsensitiveAndFallsBack(t *testing.T) {
+	if got := themeView("solarized darcula").Name; got != "Solarized Darcula" {
+		t.Errorf("name = %q, want the canonical name", got)
+	}
+	if got := themeView("no such theme").Name; got != themes.DefaultName {
+		t.Errorf("unknown theme = %q, want Default", got)
+	}
+}
+
+func TestThemeViewDoesNotShareTheCorpus(t *testing.T) {
+	first := themeView("3024 Day")
+	first.ANSI[0] = "#ffffff"
+
+	if second := themeView("3024 Day"); second.ANSI[0] != "#090300" {
+		t.Errorf("palette was mutated: %q", second.ANSI[0])
+	}
+}
+
+func TestTerminalSettingsIncludeThemeAndFont(t *testing.T) {
+	settings := config.Default()
+	settings.Window.Padding = 12
+	settings.Font.Family = "Menlo"
+	settings.Font.Size = 14
+	settings.Font.LineHeight = 1.4
+	settings.Terminal.ScrollbackRows = -1
+	settings.Terminal.CursorStyle = "bar"
+	settings.Terminal.CursorBlink = false
+	settings.Terminal.CursorLock = true
+	settings.Theme.Name = "3024 Night"
+
+	view := terminalSettings(settings)
+	if view.Padding != 12 || view.FontFamily != "Menlo" || view.FontSize != 14 || view.LineHeight != 1.4 {
+		t.Errorf("font/padding = %+v", view)
+	}
+	if view.Scrollback != -1 || view.CursorStyle != "bar" || view.CursorBlink || !view.CursorLock {
+		t.Errorf("terminal = %+v", view)
+	}
+	if view.Theme.Name != "3024 Night" {
+		t.Errorf("theme = %q", view.Theme.Name)
+	}
+}
 
 func TestLocalDirectory(t *testing.T) {
 	hostname, err := os.Hostname()
