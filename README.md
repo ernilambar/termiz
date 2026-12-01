@@ -21,6 +21,13 @@ The build is ad-hoc signed, so macOS blocks the first launch: right-click the
 app and choose **Open**. Full details, including Gatekeeper and uninstall
 notes, are in [docs/install.md](docs/install.md).
 
+Homebrew users can install the same release:
+
+```bash
+brew tap ernilambar/tap
+brew install --cask termiz
+```
+
 ### From source
 
 Requires Go 1.27.4+, Node.js 20.19+ or 22.12+, pnpm 12, the Wails CLI v2, and

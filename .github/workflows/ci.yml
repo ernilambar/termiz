@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Go gate
+        run: ./scripts/gate.sh
+
+      - name: Frontend checks
+        working-directory: frontend
+        run: |
+          pnpm run check
+          pnpm test
+          pnpm run build
+
+      - name: Coverage
+        run: ./scripts/coverage.sh
+
+      - name: Release metadata
+        run: |
+          version="$(plutil -extract info.productVersion raw wails.json)"
+          ./scripts/release-check.sh "v$version"
+          npx --yes @nilambar/flatlog validate

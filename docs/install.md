@@ -3,6 +3,16 @@
 Termiz runs on macOS 15 (Sequoia) or later on Apple silicon. Intel Macs and
 universal binaries are not supported, and the app does not run under Rosetta.
 
+## Homebrew
+
+```sh
+brew tap ernilambar/tap
+brew install --cask termiz
+```
+
+Upgrade with `brew upgrade --cask termiz`. The cask installs the same release
+zip and requires macOS 15 on Apple silicon.
+
 ## From a release
 
 Download `termiz-macos-arm64.zip` and `SHA256SUMS` from the

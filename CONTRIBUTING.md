@@ -94,8 +94,11 @@ and prompt navigation sit in `src/lib/keys/`, `src/lib/terminal/`,
 use vitest (`pnpm test`).
 Build metadata lives in `wails.json` (`outputfilename`, `info.productName`,
 `info.productVersion`), and the macOS bundle templates live in
-`build/darwin/`. User documentation lives in `docs/`: `install.md`, `usage.md`
-and `config.md`.
+`build/darwin/`. `build/appicon.png` is the 1024 px full-bleed, opaque icon
+Wails turns into the bundle's `.icns`; macOS applies the rounded icon mask, so
+the source stays square. The macOS 15 floor and the arm64-only check are
+enforced by `scripts/min-macos.sh` after every bundle build. User documentation
+lives in `docs/`: `install.md`, `usage.md` and `config.md`.
 
 The color corpus in `internal/themes/themes.gen.json` is generated, not hand
 edited: `./scripts/themes.sh` fetches a pinned commit of
@@ -117,12 +120,15 @@ It parses every shell script and runs `gofmt -l`, `go vet ./...` and
 (cd frontend && pnpm run check)
 (cd frontend && pnpm test)
 (cd frontend && pnpm run build)
+./scripts/coverage.sh
 ```
 
 - `scripts/gate.sh` — scripts parse, Go is formatted, vet is clean, tests pass.
 - `pnpm run check` — Svelte and TypeScript typecheck.
 - `pnpm test` — vitest unit tests for copy mode, hints and navigation.
 - `pnpm run build` — production bundle.
+- `scripts/coverage.sh` — prints per-package coverage and enforces an 80% floor
+  for config, cli, keys, state and themes.
 
 For UI changes, also run `wails dev` and confirm the window and terminal
 behave. `./scripts/bundle.sh` runs the same gate and additionally
@@ -139,17 +145,43 @@ verifies the arm64/macOS 15 floor on a real build.
 ## Release
 
 Maintainers only. `info.productVersion` in `wails.json` is the single source of
-truth. Bump it, pass the quality gate, then tag and push:
+truth; never add a version constant in code.
 
-```sh
-# edit info.productVersion in wails.json
-./scripts/bundle.sh
-git tag v0.2.0
-git push origin v0.2.0
-```
+1. Bump `info.productVersion` in `wails.json`.
+2. Record the changes in `CHANGELOG.md` and promote the placeholder:
 
-Attach `dist/termiz-macos-arm64.zip` and `dist/SHA256SUMS` to the GitHub
-Release. Intel Macs and universal binaries are not supported.
+   ```sh
+   npx @nilambar/flatlog bullet "Added: …"
+   npx @nilambar/flatlog release 0.2.0
+   npx @nilambar/flatlog validate 0.2.0
+   ```
+
+3. Run the quality gate and build locally:
+
+   ```sh
+   ./scripts/gate.sh
+   ./scripts/coverage.sh
+   ./scripts/bundle.sh
+   ./scripts/release-check.sh v0.2.0
+   ```
+
+4. Tag and push. The tag starts `.github/workflows/release.yml`, which
+   re-checks that the tag matches `wails.json`, validates the changelog, builds
+   the arm64/macOS 15 bundle, and publishes `dist/*.zip` with `SHA256SUMS` and
+   the changelog notes:
+
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+5. Update the Homebrew cask in `ernilambar/homebrew-tap` from
+   `packaging/homebrew/termiz.rb`: set the version and the sha256 from
+   `dist/SHA256SUMS`. Intel Macs and universal binaries are not supported.
+
+`CI` (`.github/workflows/ci.yml`) runs the gate, frontend checks, coverage
+floor, tag/version check and changelog validation on every push and pull
+request. Release assets are ad-hoc signed; the install docs cover Gatekeeper.
 
 ## Resources
 
