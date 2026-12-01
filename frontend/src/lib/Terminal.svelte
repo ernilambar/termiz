@@ -736,12 +736,11 @@
             if (!action) {
                 return true;
             }
-            if (!dispatch(action)) {
+            // The native Edit menu already pastes on Cmd+V; handling it here too pastes twice.
+            if (action === 'paste' && chord === 'cmd+v') {
                 return true;
             }
-            // Stop the native default (e.g. Edit menu Cmd+V) from repeating the action.
-            event.preventDefault();
-            return false;
+            return !dispatch(action);
         });
 
         App.StartTerminal(term.cols, term.rows).catch((error) => {
