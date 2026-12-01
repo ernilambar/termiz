@@ -29,20 +29,6 @@ Configuration is optional and lives in `~/.config/termiz/config.toml`; see
 - [Usage](docs/usage.md)
 - [Configuration](docs/config.md)
 
-## Development
-
-```bash
-wails dev                          # dev server with live frontend reload
-./scripts/gate.sh                  # quality gate
-(cd frontend && pnpm run check)    # Svelte typecheck
-(cd frontend && pnpm test)         # frontend unit tests
-./scripts/bundle.sh                # quality gate + macOS bundle
-```
-
-`./scripts/dev.sh` builds, installs to `/Applications`, and relaunches. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for the full command list and release
-process.
-
 ## License
 
 [MIT](LICENSE) © [Nilambar Sharma](https://www.nilambar.net)

@@ -61,23 +61,6 @@ bash -n scripts/*.sh               # parse shell scripts
   files, tabs for Go and Makefiles, and final newlines everywhere. Keep
   existing comments and headers.
 
-## Quality gate
-
-Run every command below from the repository root, in this order, and confirm
-each exits 0 before declaring a task complete:
-
-```sh
-bash -n scripts/*.sh
-test -z "$(gofmt -l .)"
-go vet ./...
-go test ./...
-(cd frontend && pnpm run check)
-(cd frontend && pnpm run build)
-```
-
-For release, packaging, or Wails configuration changes, also run
-`./scripts/bundle.sh` and verify it succeeds (requires macOS 15 on arm64).
-
 ## Release
 
 Maintainers only. `info.productVersion` in `wails.json` is the single source of
@@ -101,16 +84,23 @@ truth; never add a version constant in code.
    ./scripts/release-check.sh v0.2.0
    ```
 
-4. Tag and push. The tag starts `.github/workflows/release.yml`, which
-   re-checks that the tag matches `wails.json`, validates the changelog, builds
-   the arm64/macOS 15 bundle, and publishes `dist/*.zip` with `SHA256SUMS` and
-   the changelog notes:
-
-   ```sh
-   git tag v0.2.0
-   git push origin v0.2.0
-   ```
-
 `CI` (`.github/workflows/ci.yml`) runs the gate, frontend checks, coverage
-floor, tag/version check and changelog validation on every push and pull
-request. Release assets are ad-hoc signed; the install docs cover Gatekeeper.
+floor and changelog validation on every push and pull request. Release assets
+are ad-hoc signed; the install docs cover Gatekeeper.
+
+## Quality gate
+
+Run every command below from the repository root, in this order, and confirm
+each exits 0 before declaring a task complete:
+
+```sh
+bash -n scripts/*.sh
+test -z "$(gofmt -l .)"
+go vet ./...
+go test ./...
+(cd frontend && pnpm run check)
+(cd frontend && pnpm run build)
+```
+
+For release, packaging, or Wails configuration changes, also run
+`./scripts/bundle.sh` and verify it succeeds (requires macOS 15 on arm64).
