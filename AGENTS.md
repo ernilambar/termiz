@@ -84,3 +84,40 @@ go test ./...
 
 For release, packaging, or Wails configuration changes, also run
 `./scripts/bundle.sh` and verify it succeeds (requires macOS 15 on arm64).
+
+## Release
+
+Maintainers only. `info.productVersion` in `wails.json` is the single source of
+truth; never add a version constant in code.
+
+1. Bump `info.productVersion` in `wails.json`.
+2. Record the changes in `CHANGELOG.md` and promote the placeholder:
+
+   ```sh
+   npx @nilambar/flatlog bullet "Added: …"
+   npx @nilambar/flatlog release 0.2.0
+   npx @nilambar/flatlog validate 0.2.0
+   ```
+
+3. Run the quality gate and build locally:
+
+   ```sh
+   ./scripts/gate.sh
+   ./scripts/coverage.sh
+   ./scripts/bundle.sh
+   ./scripts/release-check.sh v0.2.0
+   ```
+
+4. Tag and push. The tag starts `.github/workflows/release.yml`, which
+   re-checks that the tag matches `wails.json`, validates the changelog, builds
+   the arm64/macOS 15 bundle, and publishes `dist/*.zip` with `SHA256SUMS` and
+   the changelog notes:
+
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+`CI` (`.github/workflows/ci.yml`) runs the gate, frontend checks, coverage
+floor, tag/version check and changelog validation on every push and pull
+request. Release assets are ad-hoc signed; the install docs cover Gatekeeper.

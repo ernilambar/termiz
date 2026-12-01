@@ -1,6 +1,6 @@
 # Termiz
 
-A macOS terminal emulator built with Go and xterm.js.
+A clean terminal for macOS, configured your way.
 
 ## Install
 
