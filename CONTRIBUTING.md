@@ -88,9 +88,10 @@ app name and version are read from `wails.json` at startup, so its
 `info.productName` and `info.productVersion` are the only places to change
 them. The terminal UI is a Svelte 5 + Vite + xterm.js app in `frontend/`;
 `src/App.svelte` is the root, the terminal lives in `src/lib/Terminal.svelte`,
-and chord matching, actions, OSC protocols, copy mode, hints and prompt
-navigation sit in `src/lib/keys/`, `src/lib/terminal/`, `src/lib/copymode/` and
-`src/lib/hints/`. Frontend unit tests use vitest (`pnpm test`).
+and chord matching, actions, OSC protocols, copy mode, hints, the search bar
+and prompt navigation sit in `src/lib/keys/`, `src/lib/terminal/`,
+`src/lib/copymode/`, `src/lib/hints/` and `src/lib/find/`. Frontend unit tests
+use vitest (`pnpm test`).
 Build metadata lives in `wails.json` (`outputfilename`, `info.productName`,
 `info.productVersion`), and the macOS bundle templates live in
 `build/darwin/`.

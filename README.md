@@ -89,10 +89,11 @@ copy = "Cmd+C, Ctrl+Shift+C"
 hints = "none"                     # none/off/empty lets the key reach the program
 ```
 
-⌘F opens an in-window search bar (regex toggle, next/previous match), ⌘= / ⌘-
-/ ⌘0 zoom the font, and PageUp/PageDown/Shift+Home/Shift+End scroll. Bindings
-are validated at load and on reload: unknown actions, bad chords and collisions
-are logged and dropped deterministically.
+⌘F opens an in-window search bar with a regex toggle, a case-sensitivity
+toggle, the match count, and next/previous navigation; ⌘= / ⌘- / ⌘0 zoom the
+font, and PageUp/PageDown/Shift+Home/Shift+End scroll. Bindings are validated
+at load and on reload: unknown actions, bad chords and collisions are logged
+and dropped deterministically.
 
 Links in output are Cmd-clickable — OSC 8 hyperlinks and detected URLs open in
 the browser. Programs can raise macOS notifications (OSC 9 and OSC 777) and

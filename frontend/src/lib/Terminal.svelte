@@ -4,40 +4,58 @@
     import {ImageAddon} from '@xterm/addon-image';
     import {SearchAddon} from '@xterm/addon-search';
     import {WebLinksAddon} from '@xterm/addon-web-links';
-    import {Terminal, type ITerminalOptions, type ITheme} from '@xterm/xterm';
+    import {Terminal} from '@xterm/xterm';
     import '@xterm/xterm/css/xterm.css';
     import {app} from '../../wailsjs/go/models';
-    import {Notify, OSC52Clipboard, ReportWorkingDir, ResizeTerminal, SaveDownload, SetWindowTitle, StartTerminal, StopTerminal, TerminalOutputAck, WriteTerminal} from '../../wailsjs/go/app/App';
+    import * as App from '../../wailsjs/go/app/App';
     import {BrowserOpenURL, ClipboardSetText, EventsOff, EventsOn} from '../../wailsjs/runtime/runtime';
+    import CopyBar from './copymode/CopyBar.svelte';
+    import {type CopyEnv, type CopyState, startCopy} from './copymode/state';
+    import {runCopyAction} from './copymode/actions';
+    import FindBar from './find/FindBar.svelte';
+    import HintLayer from './hints/HintLayer.svelte';
+    import {findHints, isLabelPrefix, labelsFor, resolveLabel, type Hint} from './hints/hints';
     import {chordFromEvent} from './keys/chord';
     import {indexBindings} from './keys/index';
-    import {type CopyAction, type CopyEnv, type CopyState, reduceCopy, selectionRange, startCopy} from './copymode/state';
-    import {findHints, isLabelPrefix, labelsFor, resolveLabel, type Hint} from './hints/hints';
     import {type ActionContext, runAction} from './terminal/actions';
+    import {bufferEnv, renderCopySelection} from './terminal/buffer';
+    import type {Point} from './copymode/state';
+    import type {MarkInfo} from './terminal/navigation';
     import {
-        commandLines,
-        nextFailure as nextFailureMark,
-        nextPrompt as nextPromptMark,
-        outputLines,
-        previousFailure,
-        previousPrompt,
-        selectRange,
-        textForLines,
-        type MarkInfo,
-    } from './terminal/navigation';
+        failedCommandText,
+        jumpToFailureAbove,
+        jumpToFailureBelow,
+        jumpToNextPrompt,
+        jumpToPreviousPrompt,
+        selectLastOutput,
+    } from './terminal/prompt';
+    import {cursorStyle, fontFamily, scrollback, terminalOptions, terminalTheme} from './terminal/options';
     import {type Progress, registerProtocols, type ProtocolHandle} from './terminal/protocols';
+    import FailureBox from './terminal/FailureBox.svelte';
 
     const outputEvent = 'terminal:output';
     const exitEvent = 'terminal:exit';
-    // xterm.js defaults to 1000 rows; the config's 0 means "library default".
-    const libraryScrollback = 1000;
-    const fontFallbacks = 'Menlo, Monaco, "SF Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace';
-    // DECSCUSR 0 clears a program's cursor override, so the configured shape
-    // applies again when the cursor lock is on.
     const resetCursorStyle = '\x1b[0 q';
     const minFontSize = 6;
     const maxFontSize = 72;
     const zoomStep = 1.1;
+
+    interface FindBarApi {
+        focus(): void;
+        hasFocus(): boolean;
+    }
+
+    interface CopyBarApi {
+        focus(): void;
+    }
+
+    interface HintState {
+        items: Hint[];
+        labels: string[];
+        typed: string;
+        copy: boolean;
+        top: number;
+    }
 
     let {
         settings = null,
@@ -48,38 +66,32 @@
     } = $props();
 
     let host: HTMLDivElement | undefined = $state();
-    let findInput: HTMLInputElement | undefined = $state();
+    let findBar = $state<FindBarApi>();
+    let copyBar = $state<CopyBarApi>();
     let term: Terminal | undefined;
     let fit: FitAddon | undefined;
     let search: SearchAddon | undefined;
+    let protocols: ProtocolHandle | undefined;
 
     let findOpen = $state(false);
     let findTerm = $state('');
     let findRegex = $state(false);
-    let progress = $state<Progress | null>(null);
-    let cursorShape = $state('default');
-    let protocols: ProtocolHandle | undefined;
+    let findCase = $state(false);
+    let findCount = $state<{index: number; total: number} | null>(null);
 
     let copy = $state<CopyState | null>(null);
     let copyStatus = $state('');
     let copySearchOpen = $state(false);
     let copySearchTerm = $state('');
     let copySearchDirection = $state<1 | -1>(1);
-    let copySearchInput: HTMLInputElement | undefined = $state();
     let lastCopySearch = '';
 
     let hintState = $state<HintState | null>(null);
     let failure = $state<{exitCode: number; text: string} | null>(null);
     let failurePoint: MarkInfo | null = null;
 
-    interface HintState {
-        items: Hint[];
-        labels: string[];
-        typed: string;
-        copy: boolean;
-        top: number;
-    }
-
+    let progress = $state<Progress | null>(null);
+    let cursorShape = $state('default');
     let baseFontSize = 14;
     let zoom = 1;
 
@@ -93,104 +105,48 @@
         return keys === null || keys.some((key) => key.startsWith(prefix));
     }
 
-    function fontFamily(family: string | undefined): string {
-        const name = (family ?? '').trim();
-        if (!name) {
-            return fontFallbacks;
-        }
-        if (/^(monospace|sans-serif|serif|ui-monospace)$/i.test(name) || /^".*"$|^'.*'$/.test(name)) {
-            return `${name}, ${fontFallbacks}`;
-        }
-        return `"${name.replaceAll('"', '')}", ${fontFallbacks}`;
-    }
+    // ---- font zoom -------------------------------------------------------
 
-    function scrollback(rows: number): number {
-        if (rows < 0) {
-            return 0;
-        }
-        if (rows === 0) {
-            return libraryScrollback;
-        }
-        return rows;
-    }
-
-    function cursorStyle(style: string | undefined): 'block' | 'underline' | 'bar' {
-        switch (style) {
-            case 'underline':
-            case 'bar':
-                return style;
-            default:
-                return 'block';
-        }
-    }
-
-    function terminalTheme(theme: app.ThemeView): ITheme {
-        const ansi = theme.ansi ?? [];
-        return {
-            background: theme.background,
-            foreground: theme.foreground,
-            cursor: theme.cursor,
-            cursorAccent: theme.cursorAccent,
-            selectionBackground: theme.selectionBackground,
-            selectionForeground: theme.selectionForeground,
-            black: ansi[0],
-            red: ansi[1],
-            green: ansi[2],
-            yellow: ansi[3],
-            blue: ansi[4],
-            magenta: ansi[5],
-            cyan: ansi[6],
-            white: ansi[7],
-            brightBlack: ansi[8],
-            brightRed: ansi[9],
-            brightGreen: ansi[10],
-            brightYellow: ansi[11],
-            brightBlue: ansi[12],
-            brightMagenta: ansi[13],
-            brightCyan: ansi[14],
-            brightWhite: ansi[15],
-        };
-    }
-
-    function terminalOptions(current: app.TerminalSettings | null): ITerminalOptions {
-        const options: ITerminalOptions = {
-            allowProposedApi: true,
-            cursorBlink: true,
-            linkHandler: {
-                activate: (event, text) => {
-                    if (event.metaKey) {
-                        BrowserOpenURL(text);
-                    }
-                },
-            },
-        };
-        if (current) {
-            baseFontSize = current.fontSize;
-            options.fontFamily = fontFamily(current.fontFamily);
-            options.fontSize = current.fontSize;
-            options.lineHeight = current.lineHeight;
-            options.scrollback = scrollback(current.scrollback);
-            options.cursorStyle = cursorStyle(current.cursorStyle);
-            options.cursorBlink = current.cursorBlink;
-            options.theme = terminalTheme(current.theme);
-        }
-        return options;
-    }
-
-    function refit() {        if (!term) {
+    function refit() {
+        if (!term) {
             return;
         }
         fit?.fit();
-        ResizeTerminal(term.cols, term.rows).catch(console.error);
+        App.ResizeTerminal(term.cols, term.rows).catch(console.error);
+    }
+
+    function saveSelection(): {start: Point; end: Point} | null {
+        const range = term?.getSelectionPosition();
+        if (!range) {
+            return null;
+        }
+        return {
+            start: {x: range.start.x, y: range.start.y},
+            end: {x: range.end.x, y: range.end.y},
+        };
+    }
+
+    function restoreSelection(saved: {start: Point; end: Point} | null) {
+        if (!term || !saved) {
+            return;
+        }
+        if (saved.start.y === saved.end.y) {
+            term.select(saved.start.x, saved.start.y, Math.max(1, saved.end.x - saved.start.x + 1));
+            return;
+        }
+        const rows = saved.end.y - saved.start.y + 1;
+        term.select(0, saved.start.y, rows * term.cols);
     }
 
     function applyFontSize() {
         if (!term) {
             return;
         }
+        const saved = saveSelection();
         const size = Math.min(maxFontSize, Math.max(minFontSize, Math.round(baseFontSize * zoom)));
         term.options.fontSize = size;
         refit();
+        restoreSelection(saved);
     }
 
     function zoomBy(direction: 'in' | 'out' | 'reset') {
@@ -203,38 +159,53 @@
         applyFontSize();
     }
 
+    // ---- find ------------------------------------------------------------
+
+    function searchOptions(incremental = false) {
+        return {regex: findRegex, caseSensitive: findCase, incremental};
+    }
+
     function openFind() {
         findOpen = true;
         tick().then(() => {
-            findInput?.focus();
-            findInput?.select();
+            findBar?.focus();
+            runFind(true);
         });
     }
 
-    function closeFind() {
-        findOpen = false;
-        search?.clearDecorations();
-        findTerm = '';
-        term?.focus();
-    }
-
-    function nextMatch() {
-        if (!findTerm || !search) {
+    function runFind(incremental = false) {
+        if (!search) {
+            return;
+        }
+        if (!findTerm) {
+            search.clearDecorations();
+            findCount = null;
             return;
         }
         try {
-            search.findNext(findTerm, {regex: findRegex});
+            search.findNext(findTerm, searchOptions(incremental));
+        } catch (error) {
+            console.warn('termiz: find failed', error);
+        }
+    }
+
+    function nextMatch() {
+        if (!search || !findTerm) {
+            return;
+        }
+        try {
+            search.findNext(findTerm, searchOptions());
         } catch (error) {
             console.warn('termiz: find failed', error);
         }
     }
 
     function prevMatch() {
-        if (!findTerm || !search) {
+        if (!search || !findTerm) {
             return;
         }
         try {
-            search.findPrevious(findTerm, {regex: findRegex});
+            search.findPrevious(findTerm, searchOptions());
         } catch (error) {
             console.warn('termiz: find failed', error);
         }
@@ -242,34 +213,18 @@
 
     function toggleRegex() {
         findRegex = !findRegex;
-        nextMatch();
+        runFind(true);
     }
 
-    function onFindInput() {
-        if (!findTerm || !search) {
-            search?.clearDecorations();
-            return;
-        }
-        try {
-            search.findNext(findTerm, {regex: findRegex, incremental: true});
-        } catch (error) {
-            console.warn('termiz: find failed', error);
-        }
+    function closeFind() {
+        findOpen = false;
+        findTerm = '';
+        findCount = null;
+        search?.clearDecorations();
+        term?.focus();
     }
 
-    function progressWidth(): number {
-        if (!progress) {
-            return 0;
-        }
-        if (progress.value < 0) {
-            return 30;
-        }
-        return Math.min(100, Math.max(0, progress.value));
-    }
-
-    function lineText(y: number): string {
-        return term?.buffer.active.getLine(y)?.translateToString(true) ?? '';
-    }
+    // ---- copy mode -------------------------------------------------------
 
     function markInfos(): MarkInfo[] {
         return (protocols?.marks ?? [])
@@ -287,43 +242,17 @@
         if (!term) {
             return null;
         }
-        const buffer = term.buffer.active;
-        return {
-            cols: term.cols,
-            rows: term.rows,
-            firstLine: 0,
-            lastLine: Math.max(0, buffer.length - 1),
-            lineText,
-            markLines: markInfos().map((mark) => mark.promptLine),
-        };
+        return bufferEnv(
+            term,
+            markInfos().map((mark) => mark.promptLine),
+        );
     }
 
-    function ensureVisible(y: number) {
-        if (!term) {
+    function updateCopyStatus() {
+        if (!copy) {
+            copyStatus = '';
             return;
         }
-        const top = term.buffer.active.baseY;
-        if (y < top) {
-            term.scrollToLine(y);
-        } else if (y >= top + term.rows) {
-            term.scrollToLine(y - term.rows + 1);
-        }
-    }
-
-    function renderCopySelection() {
-        const env = copyEnv();
-        if (!term || !copy || !env) {
-            return;
-        }
-        const range = selectionRange(copy);
-        if (range) {
-            const start = range.start.y * term.cols + range.start.x;
-            const end = range.end.y * term.cols + range.end.x;
-            term.select(range.start.x, range.start.y, end - start + 1);
-        } else {
-            term.select(copy.cursor.x, copy.cursor.y, 1);
-        }
-        ensureVisible(copy.cursor.y);
         const mode = copy.lineMode ? ' · LINE' : copy.anchor ? ' · VISUAL' : '';
         copyStatus = `${copy.cursor.y + 1},${copy.cursor.x + 1}${mode}`;
     }
@@ -337,7 +266,10 @@
         copy = startCopy(buffer.baseY + buffer.cursorY, buffer.cursorX, env);
         hintState = null;
         failure = null;
-        renderCopySelection();
+        if (term) {
+            renderCopySelection(term, copy);
+        }
+        updateCopyStatus();
     }
 
     function endCopyMode() {
@@ -353,7 +285,7 @@
         copySearchDirection = direction;
         copySearchOpen = true;
         copySearchTerm = '';
-        tick().then(() => copySearchInput?.focus());
+        tick().then(() => copyBar?.focus());
     }
 
     function runCopySearch() {
@@ -375,18 +307,10 @@
         term.focus();
     }
 
-    function onCopySearchKeydown(event: KeyboardEvent) {
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            copySearchOpen = false;
-            copySearchTerm = '';
-            term?.focus();
-            return;
-        }
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            runCopySearch();
-        }
+    function cancelCopySearch() {
+        copySearchOpen = false;
+        copySearchTerm = '';
+        term?.focus();
     }
 
     function executeCopyAction(action: string) {
@@ -395,41 +319,22 @@
             return;
         }
 
-        switch (action) {
-            case 'copy-mode.exit':
-                endCopyMode();
-                return;
-            case 'copy-mode.yank': {
-                // Without a visual selection, yank the current line.
-                const selection = copy.anchor ? term.getSelection() : lineText(copy.cursor.y);
-                if (selection) {
-                    ClipboardSetText(selection).catch(console.error);
-                }
-                endCopyMode();
-                return;
-            }
-            case 'copy-mode.search-fwd':
-                openCopySearch(1);
-                return;
-            case 'copy-mode.search-back':
-                openCopySearch(-1);
-                return;
-            case 'copy-mode.next-match':
-                if (lastCopySearch && search) {
-                    search.findNext(lastCopySearch, {regex: false});
-                }
-                return;
-            case 'copy-mode.prev-match':
-                if (lastCopySearch && search) {
-                    search.findPrevious(lastCopySearch, {regex: false});
-                }
-                return;
-            default: {
-                copy = reduceCopy(copy, action.replace('copy-mode.', '') as CopyAction, env);
-                renderCopySelection();
-            }
+        const next = runCopyAction(copy, action, env, term, {
+            search,
+            clipboard: (text) => ClipboardSetText(text).catch(console.error),
+            openSearch: openCopySearch,
+            exit: endCopyMode,
+            lastSearch: () => lastCopySearch,
+        });
+        if (!next) {
+            return;
         }
+        copy = next;
+        renderCopySelection(term, copy);
+        updateCopyStatus();
     }
+
+    // ---- hints -----------------------------------------------------------
 
     function startHints(copyHint: boolean) {
         if (!term) {
@@ -486,44 +391,40 @@
         return true;
     }
 
-    function jumpTo(line: number) {
-        term?.scrollToLine(Math.max(0, line - 2));
+    function cellSize(): {width: number; height: number} {
+        if (!host || !term) {
+            return {width: 0, height: 0};
+        }
+        return {width: host.clientWidth / term.cols, height: host.clientHeight / term.rows};
+    }
+
+    // ---- prompt and failure navigation -----------------------------------
+
+    function showFailure(mark: MarkInfo) {
+        failurePoint = mark;
+        failure = {
+            exitCode: mark.exitCode ?? 1,
+            text: term ? failedCommandText(term, mark) : '',
+        };
     }
 
     function prevPromptAction() {
-        if (!term) {
-            return;
-        }
-        const mark = previousPrompt(markInfos(), term.buffer.active.baseY);
-        if (mark) {
-            jumpTo(mark.promptLine);
+        if (term) {
+            jumpToPreviousPrompt(term, markInfos());
         }
     }
 
     function nextPromptAction() {
-        if (!term) {
-            return;
+        if (term) {
+            jumpToNextPrompt(term, markInfos());
         }
-        const mark = nextPromptMark(markInfos(), term.buffer.active.baseY + 1);
-        if (mark) {
-            jumpTo(mark.promptLine);
-        }
-    }
-
-    function showFailure(mark: MarkInfo) {
-        failurePoint = mark;
-        jumpTo(mark.promptLine);
-        failure = {
-            exitCode: mark.exitCode ?? 1,
-            text: textForLines(commandLines(mark), lineText),
-        };
     }
 
     function jumpFailureAction() {
         if (!term) {
             return;
         }
-        const mark = previousFailure(markInfos(), term.buffer.active.baseY + term.rows - 1);
+        const mark = jumpToFailureAbove(term, markInfos());
         if (mark) {
             showFailure(mark);
         }
@@ -533,8 +434,8 @@
         if (!term) {
             return;
         }
-        const line = failurePoint ? failurePoint.promptLine : term.buffer.active.baseY;
-        const mark = nextFailureMark(markInfos(), line);
+        const from = failurePoint ? failurePoint.promptLine : term.buffer.active.baseY;
+        const mark = jumpToFailureBelow(term, markInfos(), from);
         if (mark) {
             showFailure(mark);
         }
@@ -550,25 +451,12 @@
     }
 
     function selectOutputAction() {
-        if (!term) {
-            return;
+        if (term) {
+            selectLastOutput(term, markInfos());
         }
-        const mark = markInfos().at(-1);
-        const span = mark ? outputLines(mark) : null;
-        if (!span) {
-            return;
-        }
-        const selection = selectRange(span, term.cols);
-        term.select(selection.x, selection.y, selection.length);
-        jumpTo(span.start);
     }
 
-    function cellSize(): {width: number; height: number} {
-        if (!host || !term) {
-            return {width: 0, height: 0};
-        }
-        return {width: host.clientWidth / term.cols, height: host.clientHeight / term.rows};
-    }
+    // ---- dispatch --------------------------------------------------------
 
     function dispatch(action: string): boolean {
         if (!term) {
@@ -604,9 +492,8 @@
                 return failureAction;
             }
         }
-        // Find bindings only own their chords while the search field has
-        // focus; otherwise Enter belongs to the program.
-        if (findOpen && document.activeElement === findInput) {
+        // Find bindings only own their chords while the search field has focus.
+        if (findOpen && findBar?.hasFocus()) {
             const findAction = indexes.find.get(chord);
             if (findAction) {
                 return findAction;
@@ -615,25 +502,8 @@
         return indexes.global.get(chord);
     }
 
-    function onFindKeydown(event: KeyboardEvent) {
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            closeFind();
-            return;
-        }
-        const chord = chordFromEvent(event);
-        if (!chord) {
-            return;
-        }
-        const action = indexes.find.get(chord);
-        if (action) {
-            event.preventDefault();
-            dispatch(action);
-        }
-    }
+    // ---- settings --------------------------------------------------------
 
-    // applySettings applies only the keys a reload reported (or everything when
-    // keys is null), so unrelated runtime state such as a font zoom survives.
     function applySettings(target: Terminal, current: app.TerminalSettings, keys: string[] | null) {
         const fontChanged = wantsPrefix(keys, 'font.');
         if (fontChanged) {
@@ -669,11 +539,14 @@
         applySettings(term, current, keys);
     });
 
+    // ---- lifecycle -------------------------------------------------------
+
     onMount(() => {
         if (!host) {
             return;
         }
 
+        baseFontSize = settings?.fontSize ?? 14;
         term = new Terminal(terminalOptions(settings));
         fit = new FitAddon();
         search = new SearchAddon();
@@ -691,13 +564,17 @@
         term.open(host);
         fit.fit();
 
+        const results = search.onDidChangeResults(({resultIndex, resultCount}) => {
+            findCount = {index: resultIndex, total: resultCount};
+        });
+
         const output = (payload: unknown) => {
             if (typeof payload !== 'string') {
                 return;
             }
             const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0));
             term!.write(bytes);
-            TerminalOutputAck(bytes.length).catch(console.error);
+            App.TerminalOutputAck(bytes.length).catch(console.error);
         };
 
         EventsOn(outputEvent, output);
@@ -705,32 +582,32 @@
 
         const observer = new ResizeObserver(() => {
             fit!.fit();
-            ResizeTerminal(term!.cols, term!.rows).catch(console.error);
+            App.ResizeTerminal(term!.cols, term!.rows).catch(console.error);
         });
         observer.observe(host);
 
         const input = term.onData((data) => {
-            WriteTerminal(data).catch(console.error);
+            App.WriteTerminal(data).catch(console.error);
         });
 
         const title = term.onTitleChange((value) => {
-            SetWindowTitle(value).catch(console.error);
+            App.SetWindowTitle(value).catch(console.error);
         });
 
         const workingDir = term.parser.registerOscHandler(7, (data) => {
-            ReportWorkingDir(data).catch(console.error);
+            App.ReportWorkingDir(data).catch(console.error);
             return true;
         });
 
         protocols = registerProtocols(term, {
             notify: (title, body) => {
-                Notify(title, body).catch(console.error);
+                App.Notify(title, body).catch(console.error);
             },
             saveDownload: (name, data) => {
-                SaveDownload(name, data).catch((error) => console.warn('termiz: download failed', error));
+                App.SaveDownload(name, data).catch((error) => console.warn('termiz: download failed', error));
             },
             clipboard: (text) => {
-                OSC52Clipboard(text).catch((error) => console.debug('termiz: OSC 52 ignored', error));
+                App.OSC52Clipboard(text).catch((error) => console.debug('termiz: OSC 52 ignored', error));
             },
             onProgress: (value) => {
                 progress = value;
@@ -772,7 +649,7 @@
             return !dispatch(action);
         });
 
-        StartTerminal(term.cols, term.rows).catch((error) => {
+        App.StartTerminal(term.cols, term.rows).catch((error) => {
             term!.write(`\r\nFailed to start shell: ${String(error)}\r\n`);
         });
 
@@ -782,6 +659,7 @@
             input.dispose();
             title.dispose();
             workingDir.dispose();
+            results.dispose();
             protocols?.dispose();
             protocols = undefined;
             progress = null;
@@ -793,9 +671,19 @@
             term = undefined;
             fit = undefined;
             search = undefined;
-            StopTerminal().catch(console.error);
+            App.StopTerminal().catch(console.error);
         };
     });
+
+    function progressWidth(): number {
+        if (!progress) {
+            return 0;
+        }
+        if (progress.value < 0) {
+            return 30;
+        }
+        return Math.min(100, Math.max(0, progress.value));
+    }
 </script>
 
 <div class="terminal-shell">
@@ -810,57 +698,42 @@
     {/if}
     <div class="terminal" bind:this={host} style:cursor={cursorShape}></div>
     {#if copy}
-        <div class="copy-bar">
-            {#if copySearchOpen}
-                <input
-                    bind:this={copySearchInput}
-                    bind:value={copySearchTerm}
-                    onkeydown={onCopySearchKeydown}
-                    placeholder={copySearchDirection > 0 ? 'Search forward' : 'Search backward'}
-                    aria-label="Copy mode search"
-                    spellcheck="false"
-                />
-            {:else}
-                <span class="copy-mode">{copy.lineMode ? 'VISUAL LINE' : copy.anchor ? 'VISUAL' : 'COPY'}</span>
-                <span class="copy-position">{copyStatus}</span>
-                <span class="copy-help">h j k l · v/V · y yank · / ? · Esc</span>
-            {/if}
-        </div>
+        <CopyBar
+            bind:this={copyBar}
+            lineMode={copy.lineMode}
+            visual={copy.anchor !== null}
+            status={copyStatus}
+            searchOpen={copySearchOpen}
+            direction={copySearchDirection}
+            bind:searchTerm={copySearchTerm}
+            onSearchSubmit={runCopySearch}
+            onCancel={cancelCopySearch}
+        />
     {/if}
     {#if hintState}
-        <div class="hint-layer">
-            {#each hintState.items as item, index}
-                <span
-                    class="hint"
-                    style="left: {item.x * cellSize().width}px; top: {(item.y - (hintState?.top ?? 0)) * cellSize().height}px"
-                    >{hintState.labels[index]}</span
-                >
-            {/each}
-        </div>
+        <HintLayer
+            items={hintState.items}
+            labels={hintState.labels}
+            top={hintState.top}
+            cellWidth={cellSize().width}
+            cellHeight={cellSize().height}
+        />
     {/if}
     {#if failure}
-        <div class="failure-box">
-            <span>Exit {failure.exitCode}</span>
-            <code>{failure.text}</code>
-            <span class="copy-help">Enter copies · Esc dismisses</span>
-        </div>
+        <FailureBox exitCode={failure.exitCode} text={failure.text} />
     {/if}
     {#if findOpen}
-        <div class="find-bar">
-            <input
-                bind:this={findInput}
-                bind:value={findTerm}
-                oninput={onFindInput}
-                onkeydown={onFindKeydown}
-                placeholder="Find"
-                aria-label="Find in terminal"
-                spellcheck="false"
-            />
-            <button type="button" class:active={findRegex} onclick={toggleRegex} title="Regex (Ctrl+R)">.*</button>
-            <button type="button" onclick={prevMatch} title="Previous match (Shift+Enter)">↑</button>
-            <button type="button" onclick={nextMatch} title="Next match (Enter)">↓</button>
-            <button type="button" onclick={closeFind} title="Close (Esc)">×</button>
-        </div>
+        <FindBar
+            bind:this={findBar}
+            bind:query={findTerm}
+            bind:regex={findRegex}
+            bind:caseSensitive={findCase}
+            count={findCount}
+            findBindings={indexes.find}
+            onSearch={(incremental) => runFind(incremental)}
+            onKeyAction={(action) => dispatch(action)}
+            onClose={closeFind}
+        />
     {/if}
 </div>
 
@@ -872,49 +745,6 @@
 
     .terminal {
         height: 100%;
-    }
-
-    .find-bar {
-        position: absolute;
-        top: 0.5rem;
-        right: 0.5rem;
-        display: flex;
-        align-items: center;
-        gap: 0.25rem;
-        padding: 0.25rem 0.35rem;
-        border: 1px solid #444;
-        border-radius: 6px;
-        background: #1f2430;
-        color: #e5e5e5;
-        font: 12px/1.2 Menlo, Monaco, monospace;
-        box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
-    }
-
-    .find-bar input {
-        width: 14rem;
-        padding: 0.2rem 0.35rem;
-        border: 1px solid #444;
-        border-radius: 4px;
-        background: #0d1117;
-        color: inherit;
-        font: inherit;
-    }
-
-    .find-bar button {
-        min-width: 1.6rem;
-        padding: 0.15rem 0.3rem;
-        border: 1px solid transparent;
-        border-radius: 4px;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        cursor: pointer;
-    }
-
-    .find-bar button:hover,
-    .find-bar button.active {
-        border-color: #444;
-        background: #2b3240;
     }
 
     .progress {
@@ -944,67 +774,6 @@
 
     .progress-bar.indeterminate {
         animation: progress-pulse 1.2s ease-in-out infinite;
-    }
-
-    .copy-bar,
-    .failure-box {
-        position: absolute;
-        bottom: 0.5rem;
-        left: 0.5rem;
-        z-index: 3;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        max-width: calc(100% - 1rem);
-        padding: 0.25rem 0.5rem;
-        border: 1px solid #444;
-        border-radius: 6px;
-        background: #1f2430;
-        color: #e5e5e5;
-        font: 12px/1.2 Menlo, Monaco, monospace;
-    }
-
-    .copy-mode {
-        color: #f5f543;
-        font-weight: bold;
-    }
-
-    .copy-help {
-        color: #9aa4b2;
-    }
-
-    .copy-bar input {
-        width: 16rem;
-        padding: 0.2rem 0.35rem;
-        border: 1px solid #444;
-        border-radius: 4px;
-        background: #0d1117;
-        color: inherit;
-        font: inherit;
-    }
-
-    .failure-box code {
-        max-width: 40rem;
-        overflow: hidden;
-        color: #f14c4c;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .hint-layer {
-        position: absolute;
-        inset: 0;
-        z-index: 2;
-        pointer-events: none;
-    }
-
-    .hint {
-        position: absolute;
-        padding: 0 0.2rem;
-        border-radius: 3px;
-        background: #f5f543;
-        color: #111;
-        font: bold 11px/1.4 Menlo, Monaco, monospace;
     }
 
     @keyframes progress-pulse {
