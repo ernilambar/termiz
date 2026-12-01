@@ -19,3 +19,10 @@ body {
 .xterm {
     height: 100%;
 }
+
+/* xterm 6 scrolls via .xterm-scrollable-element; .xterm-viewport is vestigial
+   but xterm.css still gives it a native scrollbar and a #000 background. */
+#app .xterm .xterm-viewport {
+    overflow: hidden;
+    background-color: transparent;
+}
