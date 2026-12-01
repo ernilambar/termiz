@@ -736,7 +736,12 @@
             if (!action) {
                 return true;
             }
-            return !dispatch(action);
+            if (!dispatch(action)) {
+                return true;
+            }
+            // Stop the native default (e.g. Edit menu Cmd+V) from repeating the action.
+            event.preventDefault();
+            return false;
         });
 
         App.StartTerminal(term.cols, term.rows).catch((error) => {
