@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 - 2026-12-01
+
+- Added: clickable repository and author links in the About panel.
+- Fixed: Cmd+V pasting the clipboard twice.
+
 ## 0.1.1 - 2026-12-01
 
 - Added: font weight, bold weight, letter spacing, and ligature settings.
