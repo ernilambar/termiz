@@ -8,13 +8,15 @@
     "frontend:dev:serverUrl": "auto",
     "author": {
         "name": "Nilambar Sharma",
-        "email": "nilambar@outlook.com"
+        "email": "nilambar@outlook.com",
+        "url": "https://nilambar.net/"
     },
     "info": {
         "companyName": "Nilambar Sharma",
         "productName": "Termiz",
         "productVersion": "0.1.1",
-        "copyright": "Copyright © 2026 Nilambar Sharma. https://nilambar.net/",
+        "repository": "https://github.com/ernilambar/termiz",
+        "copyright": "Copyright © 2026 Nilambar Sharma.",
         "comments": "Termiz — https://nilambar.net/"
     }
 }

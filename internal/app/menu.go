@@ -15,7 +15,9 @@ import (
 // It is package-level so Wails does not expose it to the frontend bindings.
 func BuildMenu(config Config, a *App) *menu.Menu {
 	appMenu := menu.NewMenu()
-	appMenu.AddText("About "+config.Name, nil, func(*menu.CallbackData) { about.Show() })
+	appMenu.AddText("About "+config.Name, nil, func(*menu.CallbackData) {
+		about.Show(config.RepoURL, config.AuthorURL)
+	})
 	appMenu.AddSeparator()
 	appMenu.AddText("Settings…", keys.CmdOrCtrl(","), func(*menu.CallbackData) { a.openSettings() })
 	appMenu.AddText("Reload Configuration", keys.Combo(",", keys.CmdOrCtrlKey, keys.ShiftKey), func(*menu.CallbackData) {

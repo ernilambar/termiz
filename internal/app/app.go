@@ -38,17 +38,24 @@ const (
 
 // Config is the product identity read from wails.json.
 type Config struct {
-	Name    string
-	Version string
+	Name      string
+	Version   string
+	RepoURL   string
+	AuthorURL string
 }
 
-// LoadConfig reads info.productName and info.productVersion from wails.json.
+// LoadConfig reads info.productName, info.productVersion, info.repository and
+// author.url from wails.json.
 func LoadConfig(data []byte) Config {
 	var parsed struct {
 		Info struct {
 			ProductName    string `json:"productName"`
 			ProductVersion string `json:"productVersion"`
+			Repository     string `json:"repository"`
 		} `json:"info"`
+		Author struct {
+			URL string `json:"url"`
+		} `json:"author"`
 	}
 	config := Config{Name: "app", Version: "dev"}
 	if err := json.Unmarshal(data, &parsed); err != nil {
@@ -59,6 +66,12 @@ func LoadConfig(data []byte) Config {
 	}
 	if parsed.Info.ProductVersion != "" {
 		config.Version = parsed.Info.ProductVersion
+	}
+	if parsed.Info.Repository != "" {
+		config.RepoURL = parsed.Info.Repository
+	}
+	if parsed.Author.URL != "" {
+		config.AuthorURL = parsed.Author.URL
 	}
 	return config
 }
