@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="build/appicon.svg" width="128" alt="Termiz app icon">
+</p>
+
 # Termiz
 
 A clean terminal for macOS, configured your way.
