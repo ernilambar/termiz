@@ -51,10 +51,23 @@ jobs:
       - name: Build bundle
         run: ./scripts/bundle.sh
 
-      - name: Release notes
+      - name: Release body
         run: |
           version="${GITHUB_REF_NAME#v}"
-          npx --yes @nilambar/flatlog get-release-notes "$version" > "$RUNNER_TEMP/notes.md"
+          notes="$(npx --yes @nilambar/flatlog@2.1.0 get-release-notes "$version")"
+          [ -n "$notes" ] || { echo "no notes for $version" >&2; exit 1; }
+          # Latest published release; skips prereleases and drafts, and is
+          # wrong for backport releases.
+          previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          {
+            printf '%s\n' "$notes"
+            if [ -n "$previous" ] && [ "$previous" != "$GITHUB_REF_NAME" ]; then
+              printf '\n**Full Changelog**: %s/%s/compare/%s...%s\n' \
+                "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous" "$GITHUB_REF_NAME"
+            fi
+          } > "$RUNNER_TEMP/release-notes.md"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish release
         env:
@@ -63,4 +76,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             dist/*.zip dist/SHA256SUMS \
             --title "$GITHUB_REF_NAME" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+            --notes-file "$RUNNER_TEMP/release-notes.md"
