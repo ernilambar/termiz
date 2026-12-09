@@ -77,3 +77,10 @@ jobs:
             dist/*.zip dist/SHA256SUMS \
             --title "$GITHUB_REF_NAME" \
             --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      - name: Bump Homebrew tap
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          gh workflow run bump.yml --repo ernilambar/homebrew-tap \
+            -f formula=termiz -f kind=cask -f version="${GITHUB_REF_NAME#v}"
