@@ -12,8 +12,14 @@ failed=0
 
 # One test run supplies every package line; re-running go test per package
 # would execute the suite once per package plus once more for the full output.
+# CI sets COVERAGE_REPORT to the output gate.sh already produced, so the tests
+# run once across both steps.
 printf '==> coverage floor: %s%%\n' "$minimum"
-coverage="$(go test -cover ./...)"
+if [ -n "${COVERAGE_REPORT:-}" ] && [ -f "$COVERAGE_REPORT" ]; then
+    coverage="$(cat "$COVERAGE_REPORT")"
+else
+    coverage="$(go test -cover ./...)"
+fi
 printf '%s\n' "$coverage"
 
 for name in "${packages[@]}"; do

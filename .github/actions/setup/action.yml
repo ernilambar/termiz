@@ -1,0 +1,22 @@
+name: Set up toolchains
+description: Install the pinned Go, Node and pnpm toolchains with dependency caching.
+
+# Checkout stays in the calling workflow: this local action must be checked out
+# before it can be used. Keep the two workflows on the same toolchain pins here.
+runs:
+    using: composite
+    steps:
+        - uses: actions/setup-go@v7
+          with:
+              go-version-file: go.mod
+              cache: true
+
+        - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+          with:
+              version: 12
+
+        - uses: actions/setup-node@v7
+          with:
+              node-version: 22
+              cache: pnpm
+              cache-dependency-path: frontend/pnpm-lock.yaml

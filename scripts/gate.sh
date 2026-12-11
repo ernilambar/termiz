@@ -25,6 +25,12 @@ printf '==> go vet\n'
 go vet ./...
 
 printf '==> go test\n'
-go test ./...
+if [ -n "${COVERAGE_REPORT:-}" ]; then
+    # CI points this at a scratch file so coverage.sh reuses this same run
+    # instead of executing the suite a second time.
+    go test -cover ./... | tee "$COVERAGE_REPORT"
+else
+    go test ./...
+fi
 
 printf 'gate passed\n'

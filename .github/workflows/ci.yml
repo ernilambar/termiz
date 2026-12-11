@@ -28,21 +28,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
+          persist-credentials: false
 
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 12
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: ./.github/actions/setup
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -54,14 +42,21 @@ jobs:
           pnpm test
           pnpm run build
 
+      # gate.sh runs the suite once with coverage and writes it to
+      # COVERAGE_REPORT; the coverage step reads that file instead of executing
+      # the tests a second time.
       - name: Go gate
+        env:
+          COVERAGE_REPORT: ${{ runner.temp }}/go-coverage.txt
         run: ./scripts/gate.sh
 
       - name: Coverage
+        env:
+          COVERAGE_REPORT: ${{ runner.temp }}/go-coverage.txt
         run: ./scripts/coverage.sh
 
       - name: Release metadata
         run: |
           version="$(plutil -extract info.productVersion raw wails.json)"
           ./scripts/release-check.sh "v$version"
-          npx --yes @nilambar/flatlog validate
+          npx --yes @nilambar/flatlog@3.0.0 validate

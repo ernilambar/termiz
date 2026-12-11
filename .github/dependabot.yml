@@ -1,0 +1,25 @@
+version: 2
+
+# Keep the SHA-pinned actions in .github/actions and .github/workflows current,
+# and surface Go and frontend dependency updates.
+updates:
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
+      commit-message:
+          prefix: ""
+
+    - package-ecosystem: gomod
+      directory: /
+      schedule:
+          interval: weekly
+      commit-message:
+          prefix: ""
+
+    - package-ecosystem: npm
+      directory: /frontend
+      schedule:
+          interval: weekly
+      commit-message:
+          prefix: ""
