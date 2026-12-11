@@ -54,7 +54,7 @@ jobs:
       - name: Release body
         run: |
           version="${GITHUB_REF_NAME#v}"
-          notes="$(npx --yes @nilambar/flatlog@2.1.0 get-release-notes "$version")"
+          notes="$(npx --yes @nilambar/flatlog@3.0.0 get-release-notes "$version")"
           [ -n "$notes" ] || { echo "no notes for $version" >&2; exit 1; }
           # Latest published release; skips prereleases and drafts, and is
           # wrong for backport releases.
