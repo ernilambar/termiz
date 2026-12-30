@@ -8,8 +8,10 @@ A clean terminal for macOS, configured your way.
 
 [![Latest release](https://img.shields.io/github/v/release/ernilambar/termiz?style=flat&logo=github&label=release&color=007ec6)](https://github.com/ernilambar/termiz/releases/latest)
 [![macOS 15 or later, Apple Silicon](https://img.shields.io/badge/macOS%2015%2B-Apple%20Silicon-007ec6?style=flat&logo=apple)](#install)
-[![Go 1.27 or later](https://img.shields.io/github/go-mod/go-version/ernilambar/termiz?style=flat&logo=go&logoColor=white&label=Go&color=007ec6)](https://go.dev)
+[![CI](https://github.com/ernilambar/termiz/actions/workflows/ci.yml/badge.svg)](https://github.com/ernilambar/termiz/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/ernilambar/termiz?style=flat&label=License&color=007ec6)](LICENSE)
+
+[Install](#install) · [Usage](#usage) · [Configuration](#configuration) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [License](#license)
 
 ## Install
 
