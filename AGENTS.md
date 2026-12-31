@@ -70,9 +70,9 @@ truth; never add a version constant in code.
 2. Record the changes in `CHANGELOG.md` and promote the placeholder:
 
    ```sh
-   npx @nilambar/flatlog bullet "Added: …"
-   npx @nilambar/flatlog release 0.2.0
-   npx @nilambar/flatlog validate 0.2.0
+   npx @nilambar/flatlog@3.3.0 bullet "Added: …"
+   npx @nilambar/flatlog@3.3.0 release 0.2.0
+   npx @nilambar/flatlog@3.3.0 validate 0.2.0
    ```
 
 3. Run the quality gate and build locally:
