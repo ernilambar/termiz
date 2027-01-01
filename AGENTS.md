@@ -24,6 +24,7 @@ wails dev                          # dev server + app with live reload
 go test ./...                      # Go tests
 go vet ./...                       # Go lint/vet
 gofmt -w .                         # format Go (gofmt -l . to check only)
+npx prettier@3 --write "**/*.md"     # format Markdown after edits
 (cd frontend && pnpm run check)    # svelte-check typecheck
 bash -n scripts/*.sh               # parse shell scripts
 ./scripts/bundle.sh                # full quality gate + macOS bundle
@@ -69,20 +70,20 @@ truth; never add a version constant in code.
 1. Bump `info.productVersion` in `wails.json`.
 2. Record the changes in `CHANGELOG.md` and promote the placeholder:
 
-   ```sh
-   npx @nilambar/flatlog@3.3.0 bullet "Added: …"
-   npx @nilambar/flatlog@3.3.0 release 0.2.0
-   npx @nilambar/flatlog@3.3.0 validate 0.2.0
-   ```
+    ```sh
+    npx @nilambar/flatlog@3.4.0 bullet "Added: …"
+    npx @nilambar/flatlog@3.4.0 release 0.2.0
+    npx @nilambar/flatlog@3.4.0 validate 0.2.0
+    ```
 
 3. Run the quality gate and build locally:
 
-   ```sh
-   ./scripts/gate.sh
-   ./scripts/coverage.sh
-   ./scripts/bundle.sh
-   ./scripts/release-check.sh v0.2.0
-   ```
+    ```sh
+    ./scripts/gate.sh
+    ./scripts/coverage.sh
+    ./scripts/bundle.sh
+    ./scripts/release-check.sh v0.2.0
+    ```
 
 `CI` (`.github/workflows/ci.yml`) runs the gate, frontend checks, coverage
 floor and changelog validation on every push and pull request. Release assets
@@ -100,6 +101,7 @@ go vet ./...
 go test ./...
 (cd frontend && pnpm run check)
 (cd frontend && pnpm run build)
+npx prettier@3 --check "**/*.md"
 ```
 
 For release, packaging, or Wails configuration changes, also run

@@ -57,4 +57,4 @@ jobs:
         run: |
           version="$(plutil -extract info.productVersion raw wails.json)"
           ./scripts/release-check.sh "v$version"
-          npx --yes @nilambar/flatlog@3.3.0 validate
+          npx --yes @nilambar/flatlog@3.4.0 validate

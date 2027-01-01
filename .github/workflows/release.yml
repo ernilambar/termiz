@@ -33,7 +33,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           ./scripts/release-check.sh "$GITHUB_REF_NAME"
-          npx --yes @nilambar/flatlog@3.3.0 validate "$version"
+          npx --yes @nilambar/flatlog@3.4.0 validate "$version"
 
       - name: Build bundle
         run: ./scripts/bundle.sh
@@ -41,7 +41,7 @@ jobs:
       - name: Release body
         run: |
           version="${GITHUB_REF_NAME#v}"
-          notes="$(npx --yes @nilambar/flatlog@3.3.0 get-release-notes "$version")"
+          notes="$(npx --yes @nilambar/flatlog@3.4.0 get-release-notes "$version")"
           [ -n "$notes" ] || { echo "no notes for $version" >&2; exit 1; }
           # Latest published release; skips prereleases and drafts, and is
           # wrong for backport releases.
