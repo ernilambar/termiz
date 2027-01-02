@@ -170,7 +170,10 @@ func shellEnv(opts Options) []string {
 		"TERM":                 "xterm-256color",
 		"TERM_PROGRAM":         opts.TermProgram,
 		"TERM_PROGRAM_VERSION": opts.TermProgramVersion,
-		"COLORFGBG":            opts.ColorFGBG,
+		// The view renders 24-bit color, but programs only emit it when
+		// COLORTERM says so; the rest quantize to the 256-color cube.
+		"COLORTERM": "truecolor",
+		"COLORFGBG": opts.ColorFGBG,
 	}
 
 	env := os.Environ()
@@ -190,7 +193,7 @@ func shellEnv(opts Options) []string {
 	}
 
 	// Map iteration is unordered, so append the overrides in a fixed order.
-	for _, name := range []string{"TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "COLORFGBG", "LANG"} {
+	for _, name := range []string{"TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "COLORTERM", "COLORFGBG", "LANG"} {
 		if value := overrides[name]; value != "" {
 			filtered = append(filtered, name+"="+value)
 		}

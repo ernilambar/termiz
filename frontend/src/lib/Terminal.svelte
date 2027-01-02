@@ -39,6 +39,7 @@
         terminalTheme,
     } from './terminal/options';
     import {type Progress, registerProtocols, type ProtocolHandle} from './terminal/protocols';
+    import {type ColorSchemeHandle, registerColorScheme} from './terminal/scheme';
     import FailureBox from './terminal/FailureBox.svelte';
 
     const outputEvent = 'terminal:output';
@@ -79,6 +80,7 @@
     let fit: FitAddon | undefined;
     let search: SearchAddon | undefined;
     let protocols: ProtocolHandle | undefined;
+    let colorScheme: ColorSchemeHandle | undefined;
 
     let findOpen = $state(false);
     let findTerm = $state('');
@@ -578,6 +580,7 @@
 
         if (wants(keys, 'theme.name')) {
             target.options.theme = terminalTheme(current.theme);
+            colorScheme?.report(current.theme.light);
         }
     }
 
@@ -684,6 +687,9 @@
             App.SetWindowTitle(value).catch(console.error);
         });
 
+        colorScheme = registerColorScheme(term);
+        colorScheme.report(Boolean(settings?.theme?.light));
+
         const workingDir = term.parser.registerOscHandler(7, (data) => {
             App.ReportWorkingDir(data).catch(console.error);
             return true;
@@ -759,6 +765,8 @@
             document.removeEventListener('mouseup', copySelection);
             protocols?.dispose();
             protocols = undefined;
+            colorScheme?.dispose();
+            colorScheme = undefined;
             progress = null;
             cursorShape = 'default';
             observer.disconnect();

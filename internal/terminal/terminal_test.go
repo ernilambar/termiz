@@ -171,6 +171,7 @@ func TestShellEnvSetsTheTerminalIdentity(t *testing.T) {
 		"TERM":                 "xterm-256color",
 		"TERM_PROGRAM":         "termiz",
 		"TERM_PROGRAM_VERSION": "9.9.9",
+		"COLORTERM":            "truecolor",
 		"COLORFGBG":            "0;15",
 	} {
 		if got[name] != want {
@@ -188,6 +189,9 @@ func TestShellEnvOmitsEmptyOverrides(t *testing.T) {
 
 	if got["TERM"] != "xterm-256color" {
 		t.Errorf("TERM = %q, want xterm-256color", got["TERM"])
+	}
+	if got["COLORTERM"] != "truecolor" {
+		t.Errorf("COLORTERM = %q, want truecolor", got["COLORTERM"])
 	}
 	if _, ok := got["COLORFGBG"]; ok {
 		t.Errorf("COLORFGBG = %q, want it omitted when unset", got["COLORFGBG"])

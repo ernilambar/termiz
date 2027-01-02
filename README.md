@@ -128,6 +128,8 @@ saved directory that no longer exists falls back to home.
   changes to the running session. Geometry and shell/download settings wait for
   the next launch.
 - Window chrome and background follow the theme's light/dark character.
+- Programs can query the theme's colors (OSC 10/11) and hear about light/dark
+  changes through DEC mode 2031; `COLORTERM=truecolor` invites 24-bit color.
 - ⌘F opens the search bar: regex toggle (Ctrl+R by default), match case, match
   count, Enter/Shift+Enter for next/previous, Escape to close.
 
@@ -288,7 +290,8 @@ The shell is chosen in this order: `terminal.shell`, `$SHELL`, the macOS login
 shell from `dscl`, then zsh. `/bin/sh` is never substituted, and `-l` is passed
 only to known shells (zsh, bash, fish, sh, ksh, csh, tcsh, …) so `~/.zprofile`
 runs. Programs see `TERM_PROGRAM=termiz`, `TERM_PROGRAM_VERSION`,
-`TERM=xterm-256color` and a `COLORFGBG` that matches the theme.
+`TERM=xterm-256color`, `COLORTERM=truecolor` and a `COLORFGBG` that matches the
+theme.
 
 ### Keybindings
 
