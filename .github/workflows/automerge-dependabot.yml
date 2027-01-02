@@ -27,5 +27,7 @@ jobs:
           minimum-age-of-pr: '3'
           # Workflow file updates cannot be merged with the default token.
           required-labels: 'go,javascript'
+          # CI does not build the bundle, so Wails updates need a manual check.
+          ignored-dependencies: 'github.com/wailsapp/wails/v2'
           semver-filter: 'patch,minor'
           merge-method: 'merge'
