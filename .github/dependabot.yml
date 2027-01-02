@@ -4,9 +4,14 @@ version: 2
 # and surface Go and frontend dependency updates.
 updates:
     - package-ecosystem: github-actions
-      directory: /
+      # "/" covers only workflows; composite actions need their own path.
+      directories:
+          - /
+          - /.github/actions/*
       schedule:
           interval: monthly
+      cooldown:
+          default-days: 7
       commit-message:
           prefix: ""
 
@@ -25,5 +30,10 @@ updates:
           interval: monthly
       cooldown:
           default-days: 7
+      groups:
+          frontend:
+              update-types:
+                  - minor
+                  - patch
       commit-message:
           prefix: ""
