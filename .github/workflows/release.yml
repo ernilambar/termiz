@@ -25,7 +25,10 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+        run: |
+          # The CLI must match the library version in go.mod.
+          version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
+          go install "github.com/wailsapp/wails/v2/cmd/wails@$version"
 
       # bundle.sh installs the frontend dependencies itself; installing them
       # here too would only repeat the work.

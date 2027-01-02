@@ -1,0 +1,31 @@
+name: Automerge Dependabot
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  automerge:
+    name: Automerge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Automerge Dependabot PRs
+        uses: navikt/automerge-dependabot@434c06dd970b2ff10de176a1eb50cab0614afe3f # v1.9.0
+        with:
+          token: ${{ github.token }}
+          minimum-age-of-pr: '3'
+          # Workflow file updates cannot be merged with the default token.
+          required-labels: 'go,javascript'
+          semver-filter: 'patch,minor'
+          merge-method: 'merge'
