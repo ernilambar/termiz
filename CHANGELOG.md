@@ -1,5 +1,9 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+
+- Added: Color scheme reporting (DEC mode 2031) and COLORTERM=truecolor for programs.
+
 ## 0.1.2 - 2026-12-01
 
 - Added: Clickable repository and author links in the About panel.
